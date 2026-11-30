@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { BackLink } from "@/components/BackLink";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { deleteCatalogItem, loadStarterCatalog, saveCatalogItem } from "@/lib/actions";
 import { isAdminEmail } from "@/lib/admin";
@@ -60,6 +61,7 @@ export default async function CatalogAdmin({ searchParams }: { searchParams: Pro
         const items = rows.map(toCatalogItem);
         return (
           <>
+            <BackLink href="/exercises">Back to exercises</BackLink>
             <h1 className="text-2xl font-bold">Exercise library</h1>
             <p className="text-sm opacity-70">
               Default exercises offered to every user. Each has a suggested progression and sets/reps (users can change them) but no

@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/AppShell";
+import { BackLink } from "@/components/BackLink";
 import { TemplateForm } from "@/components/TemplateForm";
 import { saveTemplate } from "@/lib/actions";
 import { listAvailableCatalog, listExercises } from "@/lib/data";
@@ -11,6 +12,7 @@ export default function NewTemplate() {
         const [user, exs, catalog] = await Promise.all([userP, listExercises(userId), listAvailableCatalog(userId)]);
         return (
           <>
+            <BackLink href="/templates">Back to templates</BackLink>
             <h1 className="text-2xl font-bold">New template</h1>
             <TemplateForm action={saveTemplate.bind(null, null)} exercises={toPickable(exs)} catalog={catalog} submitLabel="Create template" unit={user.unit} />
           </>

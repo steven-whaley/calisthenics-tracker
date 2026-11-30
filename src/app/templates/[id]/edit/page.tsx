@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { BackLink } from "@/components/BackLink";
 import { TemplateForm } from "@/components/TemplateForm";
 import { saveTemplate } from "@/lib/actions";
 import { getTemplate, listAvailableCatalog, listExercises } from "@/lib/data";
@@ -14,6 +15,7 @@ export default async function EditTemplate({ params }: { params: Promise<{ id: s
         if (!t) notFound();
         return (
           <>
+            <BackLink href="/templates">Back to templates</BackLink>
             <h1 className="text-2xl font-bold">Edit {t.name}</h1>
             <TemplateForm
               action={saveTemplate.bind(null, t.id)}

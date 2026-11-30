@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { BackLink } from "@/components/BackLink";
 import { archiveExercise, askCoachForNext, moveToNextProgression, resetProgression, updateBodyweightTargets, updateWeightedTargets } from "@/lib/actions";
 import {
   DEFAULT_DURATION_SECONDS,
@@ -73,6 +74,7 @@ export default async function ExercisePage({
           const history = (await getHistory(userId, ex.id, 8)).reverse();
           return (
             <>
+              <BackLink href="/exercises">Back to exercises</BackLink>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h1 className="text-2xl font-bold">{ex.name}</h1>
                 <div className="flex gap-2">
@@ -138,6 +140,7 @@ export default async function ExercisePage({
         const weekSets = (w: 1 | 4) => mainSets(ex.trainingMax, w, rounding, schemeConfigOf(ex));
         return (
           <>
+            <BackLink href="/exercises">Back to exercises</BackLink>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h1 className="text-2xl font-bold">{ex.name}</h1>
               <div className="flex gap-2">
