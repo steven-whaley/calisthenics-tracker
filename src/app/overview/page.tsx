@@ -19,7 +19,7 @@ const FEATURES: Item[] = [
   { icon: "🏋️", title: "Progression types", text: "5/3/1, pyramid, reverse pyramid, straight sets, timed sets and bodyweight exercises; changeable later with history kept. A How to get started page (diagrams, FAQ) and form tooltips explain when to choose each." },
   { icon: "📈", title: "Training max engine", text: "The training max rises each 3-week cycle, with a deload after the configured number of cycles, then a new block. Optional 1-7 sessions per week." },
   { icon: "🎯", title: "Performance-driven sets", text: "Straight and timed sets only progress after a week where at least 50% of sets hit the target." },
-  { icon: "📋", title: "Templates and workouts", text: "Workout days with drag-to-reorder, archive and restore, an optional warm-up checklist, adding an exercise on the fly (with an option to add it to the template), a timer with rest timing, target vs. actual logging and joker sets." },
+  { icon: "📋", title: "Templates and workouts", text: "Workout days with drag-to-reorder, archive and restore, reusable warm-up checklists you pick per template, adding an exercise on the fly (with an option to add it to the template), a timer with rest timing, target vs. actual logging and joker sets." },
   { icon: "📅", title: "Calendar and progress", text: "A calendar of past workouts and a progress table with an estimated 1RM chart." },
   { icon: "📚", title: "Exercise library", text: "Default exercises every user can start from, with suggested progression and sets/reps. Managed by admins, including videos." },
   { icon: "▶️", title: "How-to videos", text: "Search YouTube or paste a link; click-to-play player with a cached thumbnail." },

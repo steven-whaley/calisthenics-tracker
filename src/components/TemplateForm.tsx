@@ -13,7 +13,8 @@ export function TemplateForm({
   exercises,
   catalog = [],
   name,
-  warmup = [],
+  warmups = [],
+  warmupId = null,
   selectedIds = [],
   submitLabel,
   unit,
@@ -23,8 +24,9 @@ export function TemplateForm({
   /** Library exercises the user has not set up yet; picking one asks for a training max first. */
   catalog?: CatalogItem[];
   name?: string;
-  /** Warm-up checklist items, shown at the top of the workout. */
-  warmup?: string[];
+  /** The user's saved warm-ups, and the one attached to this template (shown at the top of its workout). */
+  warmups?: { id: string; name: string }[];
+  warmupId?: string | null;
   /** Initially selected exercises, in order. */
   selectedIds?: string[];
   submitLabel: string;
@@ -164,16 +166,16 @@ export function TemplateForm({
       </div>
 
       <div>
-        <label className="label" htmlFor="warmup">Warm-up (optional)</label>
-        <textarea
-          id="warmup"
-          name="warmup"
-          rows={4}
-          defaultValue={warmup.join("\n")}
-          className="input"
-          placeholder={"One item per line, e.g.\n2 min jump rope\n10 arm circles each way\n10 band pull-aparts"}
-        />
-        <p className="mt-1 text-xs opacity-70">Shown as a checklist at the top of this workout so you can tick items off. It isn&apos;t tracked or saved with your history.</p>
+        <label className="label" htmlFor="warmupId">Warm-up (optional)</label>
+        <select id="warmupId" name="warmupId" defaultValue={warmupId ?? ""} className="input">
+          <option value="">None</option>
+          {warmups.map((w) => (
+            <option key={w.id} value={w.id}>{w.name}</option>
+          ))}
+        </select>
+        <p className="mt-1 text-xs opacity-70">
+          Shown as a checklist at the top of this workout. Warm-ups are shared: <a href="/templates/warmups" className="underline">create and manage them here</a> and reuse one across templates.
+        </p>
       </div>
 
       <div className="space-y-2">

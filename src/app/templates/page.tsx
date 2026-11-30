@@ -15,7 +15,10 @@ export default function Templates() {
               <h1 className="text-2xl font-bold">Workout templates</h1>
               <Link href="/templates/new" className="btn">New template</Link>
             </div>
-            <p className="text-sm"><Link href="/templates/archived" className="underline">Archived templates</Link></p>
+            <p className="flex gap-4 text-sm">
+              <Link href="/templates/warmups" className="underline">Warm-ups</Link>
+              <Link href="/templates/archived" className="underline">Archived templates</Link>
+            </p>
             {ts.length === 0 && <p className="opacity-70">Group exercises into a template (e.g. &quot;Push day&quot;) to start a whole workout in one tap.</p>}
             <div className="grid gap-4">
               {ts.map((t) => (
@@ -29,6 +32,7 @@ export default function Templates() {
                       <form action={deleteTemplate.bind(null, t.id)}><button className="btn-ghost text-red-600">Delete</button></form>
                     </div>
                   </div>
+                  {t.warmupName && <p className="text-xs opacity-70">Warm-up: {t.warmupName}</p>}
                   <ul className="grid gap-3 sm:grid-cols-2">
                     {t.exercises.map((e) => (
                       <li key={e.id} className="space-y-1">

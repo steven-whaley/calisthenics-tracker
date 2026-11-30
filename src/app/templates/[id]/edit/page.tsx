@@ -3,7 +3,7 @@ import { AppShell } from "@/components/AppShell";
 import { BackLink } from "@/components/BackLink";
 import { TemplateForm } from "@/components/TemplateForm";
 import { saveTemplate } from "@/lib/actions";
-import { getTemplate, listAvailableCatalog, listExercises } from "@/lib/data";
+import { getTemplate, listAvailableCatalog, listExercises, listWarmups } from "@/lib/data";
 import { toPickable } from "@/lib/pickable";
 
 export default async function EditTemplate({ params }: { params: Promise<{ id: string }> }) {
@@ -11,7 +11,7 @@ export default async function EditTemplate({ params }: { params: Promise<{ id: s
   return (
     <AppShell>
       {async ({ userId, user: userP }) => {
-        const [user, t, exs, catalog] = await Promise.all([userP, getTemplate(userId, id), listExercises(userId), listAvailableCatalog(userId)]);
+        const [user, t, exs, catalog, ws] = await Promise.all([userP, getTemplate(userId, id), listExercises(userId), listAvailableCatalog(userId), listWarmups(userId)]);
         if (!t) notFound();
         return (
           <>
@@ -21,7 +21,8 @@ export default async function EditTemplate({ params }: { params: Promise<{ id: s
               action={saveTemplate.bind(null, t.id)}
               exercises={toPickable(exs)} catalog={catalog}
               name={t.name}
-              warmup={t.warmup}
+              warmups={ws}
+              warmupId={t.warmupId}
               selectedIds={t.exercises.map((e) => e.id)}
               submitLabel="Save"
               unit={user.unit}
