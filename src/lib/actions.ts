@@ -14,6 +14,7 @@ import { STARTER_CATALOG } from "@/lib/catalog";
 import { parseYouTubeId } from "@/lib/youtube";
 import { toPickable } from "@/lib/pickable";
 import { DRAFT_KEY_PATTERN } from "@/lib/draftKey";
+import { parseWarmup } from "@/lib/warmup";
 import type { PickableExercise } from "@/components/TemplateForm";
 import { getExercise, getTemplate, listExercises, requireUser } from "@/lib/data";
 
@@ -406,6 +407,7 @@ export async function completeSession(templateId: string | null, formData: FormD
   if (templateId) {
     const t = await getTemplate(user.id, templateId);
     if (!t) throw new Error("Template not found");
+    if (t.archived) throw new Error("This template is archived. Restore it to start a workout.");
     name = t.name;
   }
 
@@ -413,6 +415,7 @@ export async function completeSession(templateId: string | null, formData: FormD
   const statements: unknown[] = [];
   const ids = [...new Set(formData.getAll("exerciseId").map(String))];
   let logged = 0;
+  const loggedIds = new Set<string>();
 
   for (const id of ids) {
     if (formData.get(`include_${id}`) !== "on") continue;
@@ -468,6 +471,7 @@ export async function completeSession(templateId: string | null, formData: FormD
         );
       }
       logged++;
+      loggedIds.add(ex.id);
       continue;
     }
 
@@ -556,9 +560,21 @@ export async function completeSession(templateId: string | null, formData: FormD
         .where(and(eq(exercises.id, ex.id), eq(exercises.userId, user.id))),
     );
     logged++;
+    loggedIds.add(ex.id);
   }
 
   if (logged === 0) redirect("/dashboard");
+
+  // Exercises added on the fly to a template workout: if the user said yes, they join the template (at the end).
+  if (templateId && formData.get("addToTemplate") === "1") {
+    const existing = await db.select({ exerciseId: templateExercises.exerciseId, position: templateExercises.position }).from(templateExercises).where(eq(templateExercises.templateId, templateId));
+    const have = new Set(existing.map((r) => r.exerciseId));
+    const fresh = [...new Set(formData.getAll("extraId").map(String))].filter((id) => loggedIds.has(id) && !have.has(id));
+    if (fresh.length) {
+      const next = existing.reduce((m, r) => Math.max(m, r.position), -1) + 1;
+      statements.push(db.insert(templateExercises).values(fresh.map((exerciseId, i) => ({ templateId, exerciseId, position: next + i }))));
+    }
+  }
 
   // The workout is done, so its saved in-progress draft goes with it.
   const draftKeyField = String(formData.get("draftKey") ?? "");
@@ -578,6 +594,8 @@ export async function completeSession(templateId: string | null, formData: FormD
 export async function saveTemplate(id: string | null, formData: FormData) {
   const user = await requireUser();
   const name = z.string().trim().min(1).max(60).parse(formData.get("name"));
+  const warmupItems = parseWarmup(String(formData.get("warmup") ?? ""));
+  const warmup = warmupItems.length ? warmupItems.join("\n") : null;
   const owned = new Set((await listExercises(user.id)).map((e) => e.id));
   const picked = [...owned]
     .filter((eid) => formData.get(`inc_${eid}`) === "on")
@@ -588,10 +606,10 @@ export async function saveTemplate(id: string | null, formData: FormData) {
   let templateId = id;
   if (templateId) {
     if (!(await getTemplate(user.id, templateId))) throw new Error("Template not found");
-    await db.update(templates).set({ name }).where(and(eq(templates.id, templateId), eq(templates.userId, user.id)));
+    await db.update(templates).set({ name, warmup }).where(and(eq(templates.id, templateId), eq(templates.userId, user.id)));
     await db.delete(templateExercises).where(eq(templateExercises.templateId, templateId));
   } else {
-    const [row] = await db.insert(templates).values({ userId: user.id, name }).returning({ id: templates.id });
+    const [row] = await db.insert(templates).values({ userId: user.id, name, warmup }).returning({ id: templates.id });
     templateId = row.id;
   }
   await db
@@ -599,6 +617,21 @@ export async function saveTemplate(id: string | null, formData: FormData) {
     .values(picked.map((p, i) => ({ templateId: templateId!, exerciseId: p.eid, position: i })));
   revalidatePath("/", "layout");
   redirect("/templates");
+}
+
+/** Hide a template from the dashboard and Start; it stays on the Archived templates page until restored or deleted. */
+export async function archiveTemplate(id: string) {
+  const user = await requireUser();
+  await db.update(templates).set({ archived: true }).where(and(eq(templates.id, id), eq(templates.userId, user.id)));
+  revalidatePath("/", "layout");
+  redirect("/templates");
+}
+
+export async function unarchiveTemplate(id: string) {
+  const user = await requireUser();
+  await db.update(templates).set({ archived: false }).where(and(eq(templates.id, id), eq(templates.userId, user.id)));
+  revalidatePath("/", "layout");
+  redirect("/templates/archived");
 }
 
 export async function deleteTemplate(id: string) {

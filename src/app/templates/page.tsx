@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { CycleProgress } from "@/components/CycleProgress";
-import { deleteTemplate } from "@/lib/actions";
+import { archiveTemplate, deleteTemplate } from "@/lib/actions";
 import { listTemplates } from "@/lib/data";
 
 export default function Templates() {
@@ -15,6 +15,7 @@ export default function Templates() {
               <h1 className="text-2xl font-bold">Workout templates</h1>
               <Link href="/templates/new" className="btn">New template</Link>
             </div>
+            <p className="text-sm"><Link href="/templates/archived" className="underline">Archived templates</Link></p>
             {ts.length === 0 && <p className="opacity-70">Group exercises into a template (e.g. &quot;Push day&quot;) to start a whole workout in one tap.</p>}
             <div className="grid gap-4">
               {ts.map((t) => (
@@ -24,6 +25,7 @@ export default function Templates() {
                     <div className="flex gap-2">
                       <Link href={`/session/${t.id}`} className="btn">Start</Link>
                       <Link href={`/templates/${t.id}/edit`} className="btn-ghost">Edit</Link>
+                      <form action={archiveTemplate.bind(null, t.id)}><button className="btn-ghost">Archive</button></form>
                       <form action={deleteTemplate.bind(null, t.id)}><button className="btn-ghost text-red-600">Delete</button></form>
                     </div>
                   </div>

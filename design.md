@@ -174,7 +174,7 @@ erDiagram
 |---|---|
 | `users` | `google_sub` (unique), email, name, image, `unit` (lb\|kg), `rounding` (weight rounding increment). |
 | `exercises` | Per-user (archived exercises can be restored from the Exercises page; "Reset progression" returns position and training max to the start, keeping history). `category`, `progression`, `training_max`, `starting_tm`, `increment`, `cycles_per_block`, position (`block_number`, `current_cycle`, `current_week` where **4 = deload**), `sessions_per_week` / `week_sessions_done` (5/3/1-type only: how many times the exercise is done each week, and how many are done so far this week), `jokers_enabled`, `set_count` / `rep_target` (straight sets, duration, bodyweight; for duration `rep_target` is target **seconds**), `duration_increment` (amount added to the target after a successful week: seconds, or reps for weightless straight sets), `next_progression` (bodyweight: the harder variation to move on to), `archived`. |
-| `templates`, `template_exercises` | Named groups of exercises, ordered by `position`. |
+| `templates`, `template_exercises` | Named groups of exercises, ordered by `position`. `templates.archived` hides a template from the dashboard and from Start (the session page 404s and `completeSession` refuses); archived templates are listed and restored at `/templates/archived`. `templates.warmup` is an optional text column, one warm-up item per line (max 20 items of 100 chars, parsed by `src/lib/warmup.ts`). |
 | `sessions` | One training day (optionally from a template), `performed_on` date, `duration_seconds` from the workout timer. |
 | `workouts` | One exercise within a session. **Snapshots** `block_number`, `cycle`, `week` and `training_max` at the time it was done. |
 | `workout_sets` | `kind` (main\|joker), target weight/reps, `is_amrap`, actual weight/reps, `rest_seconds` (rest chosen after the set; null if none). |
@@ -263,6 +263,10 @@ sequenceDiagram
 
 `/session/[templateId]` and `/workout/[id]` render `WorkoutForm` (one block per exercise, a "Doing it" checkbox, optional jokers). `completeSession` validates ownership and that the submitted week/cycle still matches (a **stale / double-submit guard**, not applied to legacy bodyweight), then writes everything in **one** `db.batch` so a workout and its progression change are atomic.
 
+**Warm-up:** a template's warm-up items render as a checkbox list (`warmup_<i>`) at the top of its workout form. They are plain form fields, so they ride in the autosaved draft (ticks survive a reload or device switch) and are ignored by `completeSession`: nothing about the warm-up is stored in history, and the items are not exercises.
+
+**Ad hoc exercises:** on a template workout (`/session/[templateId]`) the form offers the user's other active exercises ("Add an exercise to today's workout"). Added exercises are ordinary blocks (same stale guard and progression) and are sent as `extraId` fields. The draft key stays that of the template's own exercises, so adding one doesn't orphan the saved draft or timer; the added ids ride inside the draft as `__extra`. On Complete, if any added exercise is ticked, the form asks whether to add it to the template; "Add to template and complete" sends `addToTemplate=1` and `completeSession` appends the logged ones to the end of `template_exercises` in the same `db.batch` (skipping any already in the template).
+
 ---
 
 ## AI coach
@@ -321,6 +325,7 @@ Workouts happen on a phone in the gym, so the UI is phone-first.
 - **Inputs:** `.input` is 16px below `sm` (iOS zooms smaller fields); `.btn` / `.btn-ghost` / `.btn-icon` are 44px tall on phones; weight and rep fields set `inputMode`.
 - **Navigation:** `Nav` shows links from `md` up, with "Get started" first. The signed-in name/avatar at the right is a `UserMenu` dropdown (Profile, Sign out) on every screen size; there is no separate Profile tab or header Sign out button. The admin-only library link is a "Library" button on the Exercises page, not in the nav. Below that, `BottomNav` (fixed tab bar + "More" sheet) is used, with `pb-28` on `<main>` and `.safe-bottom` for the home indicator. The viewport uses `viewport-fit=cover`.
 - **Workout form resilience:** `WorkoutForm` saves an unfinished workout to `localStorage` (`wf:` keys, 36 h expiry) with a Restore/Discard banner, shows an offline banner, and keeps entries on a failed save (it submits via `onSubmit` + `startTransition`, not `<form action>`, which would reset the fields). `ClearWorkoutDrafts` clears drafts after a save.
+- **Back links:** sub-screens of Templates and Exercises (new, edit, exercise detail, library) start with `<BackLink>` ("← Back to templates/exercises") so the browser back button is never needed.
 - **Templates:** reordering uses pointer-event dragging (works on touch) plus up/down buttons; native HTML5 drag and drop is not used.
 - **Calendar:** dots on phones and exercise chips from `sm`; wide tables have stacked-card versions for phones.
 - **Branding:** the app is called **Build**; its logo is a stack of Olympic bumper plates (green 10, yellow 15, blue 20, red 25; same width, each thicker than the one above, for progression) on a near-black tile, so the red plate stands out (orange stays the in-app accent). One definition in `src/lib/brand.ts` (name, description, colours, plate geometry) feeds the in-app `Logo`/`Brand` components, the manifest and metadata, the tab icon (`src/app/icon.tsx`, replacing `favicon.ico`) and the app icons.

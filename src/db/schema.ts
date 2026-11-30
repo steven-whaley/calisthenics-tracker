@@ -114,6 +114,10 @@ export const templates = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
+    /** Archived templates are hidden from the dashboard and can't be started; they can be restored. */
+    archived: boolean("archived").notNull().default(false),
+    /** Optional warm-up checklist shown at the top of the template's workout: one item per line. Not tracked. */
+    warmup: text("warmup"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [index("templates_user_idx").on(t.userId)],

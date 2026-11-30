@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
+import { BackLink } from "@/components/BackLink";
 import { ExerciseForm } from "@/components/ExerciseForm";
 import { createExercise } from "@/lib/actions";
 import { PROGRESSION_LABELS } from "@/lib/531";
@@ -17,6 +18,7 @@ export default async function NewExercise({ searchParams }: { searchParams: Prom
         ]);
         return (
         <>
+          <BackLink href="/exercises">Back to exercises</BackLink>
           <h1 className="text-2xl font-bold">{prefill ? `Set up ${prefill.name}` : "New exercise"}</h1>
           <p className="text-sm opacity-70">
             {prefill
