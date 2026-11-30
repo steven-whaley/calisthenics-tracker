@@ -22,5 +22,11 @@ export const LOGO_PLATES = [
   { x: 10, y: 61.5, w: 80, h: 16, r: 5, color: "#dc2626" },
 ] as const;
 
+/**
+ * Cache-buster for the generated app icons (/pwa-icon/[size]?v=N). The icon route is served `immutable` for a year,
+ * so browsers, iOS and the CDN keep an old image for a given URL: bump this whenever the logo changes.
+ */
+export const ICON_VERSION = 2;
+
 /** A soft highlight along the top edge of each plate, so the flat colours read as rubber slabs. */
 export const PLATE_SHINE = { inset: 1.2, h: 2, opacity: 0.28 } as const;
