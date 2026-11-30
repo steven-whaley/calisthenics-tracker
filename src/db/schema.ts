@@ -129,8 +129,6 @@ export const templates = pgTable(
     name: text("name").notNull(),
     /** Archived templates are hidden from the dashboard and can't be started; they can be restored. */
     archived: boolean("archived").notNull().default(false),
-    /** Deprecated and unused (superseded by `warmupId`); kept because dropping a column needs approval. */
-    warmup: text("warmup"),
     /** Optional saved warm-up shown as a checklist at the top of this template's workout. */
     warmupId: uuid("warmup_id").references(() => warmups.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
