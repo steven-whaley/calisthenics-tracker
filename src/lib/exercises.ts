@@ -1,6 +1,7 @@
 import { count, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { exercises, type User } from "@/db/schema";
+import { parseBodyParts } from "@/lib/bodyParts";
 import { defaultIncrement, effectiveRounding, roundWeight, usesSessionsPerWeek, type ProgressionType } from "@/lib/531";
 
 export const MAX_EXERCISES_PER_USER = 60;
@@ -24,6 +25,8 @@ export type NewExerciseInput = {
   /** 5/3/1-type progressions: times per week (same rep scheme every time). Default 1. */
   sessionsPerWeek?: number;
   jokersEnabled?: boolean;
+  /** Body-part tags (see lib/bodyParts.ts). */
+  bodyParts?: string[];
 };
 
 export async function insertExercise(user: User, input: NewExerciseInput) {
@@ -51,6 +54,7 @@ export async function insertExercise(user: User, input: NewExerciseInput) {
       cyclesPerBlock: input.cyclesPerBlock ?? 2,
       sessionsPerWeek: usesSessionsPerWeek(progression) ? (input.sessionsPerWeek ?? 1) : 1,
       jokersEnabled: progression === "531" && (input.jokersEnabled ?? false),
+      bodyParts: parseBodyParts(input.bodyParts),
     })
     .returning();
   return row;
