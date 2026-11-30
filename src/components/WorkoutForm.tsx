@@ -35,6 +35,9 @@ export type SessionExercise = {
   nextProgression?: string | null;
 };
 
+/** Current time in ms; called from event handlers only (kept out of render for the purity lint). */
+const nowMs = () => Date.now();
+
 /** Field values captured from the form, used to restore an in-progress workout. */
 type Fields = Record<string, string>;
 
@@ -319,12 +322,15 @@ function ExerciseBlock({
   draft,
   onRest,
   onSetDone,
+  onRemove,
 }: {
   ex: SessionExercise;
   unit: string;
   draft: Fields | null;
   onRest: (seconds: number) => void;
   onSetDone: () => void;
+  /** Set for an exercise added on the fly: lets the user take it back out. */
+  onRemove?: () => void;
 }) {
   const p = `x_${ex.id}_`;
   const [include, setInclude] = useState(draft ? draft[`include_${ex.id}`] === "on" : true);
@@ -348,10 +354,13 @@ function ExerciseBlock({
           {ex.hint && <p className="text-sm text-orange-600 dark:text-orange-400 sm:text-xs">{ex.hint}</p>}
           <CycleProgress cycle={ex.cycle} week={ex.week} cyclesPerBlock={ex.cyclesPerBlock} blockNumber={ex.blockNumber} sessionsPerWeek={ex.sessionsPerWeek} sessionsDone={ex.sessionsDone} />
         </div>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" className="h-5 w-5" name={`include_${ex.id}`} checked={include} onChange={(e) => setInclude(e.target.checked)} />
-          Doing it
-        </label>
+        <div className="flex flex-col items-end">
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" className="h-5 w-5" name={`include_${ex.id}`} checked={include} onChange={(e) => setInclude(e.target.checked)} />
+            Doing it
+          </label>
+          {onRemove && <button type="button" className="btn-ghost text-red-600" onClick={onRemove}>Remove</button>}
+        </div>
       </div>
 
       {include && (
@@ -404,11 +413,13 @@ function RepsBlock({
   draft,
   onRest,
   onSetDone,
+  onRemove,
 }: {
   ex: SessionExercise;
   draft: Fields | null;
   onRest: (seconds: number) => void;
   onSetDone: () => void;
+  onRemove?: () => void;
 }) {
   const p = `x_${ex.id}_`;
   const [include, setInclude] = useState(draft ? draft[`include_${ex.id}`] === "on" : true);
@@ -433,10 +444,13 @@ function RepsBlock({
             {ex.nextProgression ? ` · next: ${ex.nextProgression}` : ""}
           </p>
         </div>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" className="h-5 w-5" name={`include_${ex.id}`} checked={include} onChange={(e) => setInclude(e.target.checked)} />
-          Doing it
-        </label>
+        <div className="flex flex-col items-end">
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" className="h-5 w-5" name={`include_${ex.id}`} checked={include} onChange={(e) => setInclude(e.target.checked)} />
+            Doing it
+          </label>
+          {onRemove && <button type="button" className="btn-ghost text-red-600" onClick={onRemove}>Remove</button>}
+        </div>
       </div>
       {include && (
         <>
@@ -500,10 +514,15 @@ export function WorkoutForm({
   exercises,
   unit,
   initialDraft = null,
+  templateName,
+  addable = [],
 }: {
   action: (formData: FormData) => Promise<void>;
   exercises: SessionExercise[];
   unit: string;
+  /** Template workouts only: its name, and the user's other exercises that can be added on the fly. */
+  templateName?: string;
+  addable?: SessionExercise[];
   /** The workout in progress saved on the server, restored automatically. */
   initialDraft?: { fields: Fields; updatedAt: string } | null;
 }) {
@@ -534,6 +553,19 @@ export function WorkoutForm({
   const syncTimer = useRef<number | null>(null);
   const pushRef = useRef<() => void>(() => {});
   const finished = useRef(false); // set while submitting so a late autosave can't recreate the draft
+  // Exercises added on the fly (ids from `addable`). The draft key stays that of the template's own exercises, so
+  // adding one doesn't orphan the saved draft or the workout timer; the ids travel inside the draft as `__extra`.
+  const validExtras = (raw: string | undefined) => (raw ? raw.split(",").filter((id) => addable.some((a) => a.id === id)) : []);
+  const [extras, setExtras] = useState<string[]>(() => validExtras(initialDraft?.fields.__extra));
+  const extrasRef = useRef(extras);
+  const [pickId, setPickId] = useState("");
+  const [askTemplate, setAskTemplate] = useState(false);
+  const extraExercises = extras.map((id) => addable.find((a) => a.id === id)).filter((x): x is SessionExercise => !!x);
+  const pickable = addable.filter((a) => !extras.includes(a.id));
+  function updateExtras(next: string[]) {
+    extrasRef.current = next;
+    setExtras(next);
+  }
 
   // Default the date to the user's local date (the server only knows UTC).
   useEffect(() => {
@@ -549,6 +581,7 @@ export function WorkoutForm({
     // Keep the workout timer with the draft so it survives a device switch.
     const started = readLocal(`${START_PREFIX}${key.slice(DRAFT_PREFIX.length)}`);
     if (started) fields.__startedAt = started;
+    if (extrasRef.current.length) fields.__extra = extrasRef.current.join(",");
     return fields;
   }
 
@@ -619,6 +652,7 @@ export function WorkoutForm({
     try {
       const parsed = JSON.parse(savedRaw) as { fields: Fields };
       setDraft(parsed.fields);
+      updateExtras(validExtras(parsed.fields.__extra));
       setFormKey((k) => k + 1);
     } catch {}
     setHandled(true);
@@ -668,6 +702,38 @@ export function WorkoutForm({
     queuePush(0);
   }
 
+  function buildFormData(form: HTMLFormElement, now: number) {
+    const fd = new FormData(form);
+    if (startedAt) fd.set("durationSeconds", String(Math.round((now - startedAt) / 1000)));
+    fd.set("draftKey", serverKey);
+    for (const id of extrasRef.current) fd.append("extraId", id);
+    return fd;
+  }
+
+  function send(fd: FormData) {
+    finished.current = true;
+    if (syncTimer.current) clearTimeout(syncTimer.current);
+    syncTimer.current = null;
+    setError(null);
+    setAskTemplate(false);
+    startTransition(async () => {
+      try {
+        await action(fd);
+      } catch (err) {
+        unstable_rethrow(err); // let Next handle the redirect after a successful save
+        finished.current = false;
+        setError("Couldn't save. Your entries are still on this screen and saved on this device. Check your connection and try again.");
+      }
+    });
+  }
+
+  function sendWithTemplateChoice(addToTemplate: boolean) {
+    if (!formRef.current) return;
+    const fd = buildFormData(formRef.current, nowMs());
+    if (addToTemplate) fd.set("addToTemplate", "1");
+    send(fd);
+  }
+
   return (
     <form
       ref={formRef}
@@ -690,22 +756,13 @@ export function WorkoutForm({
       }}
       onSubmit={(e) => {
         e.preventDefault();
-        const fd = new FormData(e.currentTarget);
-        if (startedAt) fd.set("durationSeconds", String(Math.round((Date.now() - startedAt) / 1000)));
-        fd.set("draftKey", serverKey);
-        finished.current = true;
-        if (syncTimer.current) clearTimeout(syncTimer.current);
-        syncTimer.current = null;
-        setError(null);
-        startTransition(async () => {
-          try {
-            await action(fd);
-          } catch (err) {
-            unstable_rethrow(err); // let Next handle the redirect after a successful save
-            finished.current = false;
-            setError("Couldn't save. Your entries are still on this screen and saved on this device. Check your connection and try again.");
-          }
-        });
+        const fd = buildFormData(e.currentTarget, nowMs());
+        // Exercises added on the fly: ask whether the template should include them from now on.
+        if (templateName && extraExercises.some((x) => fd.get(`include_${x.id}`) === "on")) {
+          setAskTemplate(true);
+          return;
+        }
+        send(fd);
       }}
     >
       {!online && (
@@ -745,12 +802,59 @@ export function WorkoutForm({
             <ExerciseBlock key={ex.id} ex={ex} unit={unit} draft={draft} onRest={setRestTimer} onSetDone={setDone} />
           ),
         )}
+        {extraExercises.map((ex) => {
+          // A block just added has no values in the restored draft: only reuse the draft for ones it knows.
+          const d = draft && draft[`x_${ex.id}_week`] !== undefined ? draft : null;
+          const remove = () => updateExtras(extrasRef.current.filter((id) => id !== ex.id));
+          return ex.repsOnly ? (
+            <RepsBlock key={ex.id} ex={ex} draft={d} onRest={setRestTimer} onSetDone={setDone} onRemove={remove} />
+          ) : (
+            <ExerciseBlock key={ex.id} ex={ex} unit={unit} draft={d} onRest={setRestTimer} onSetDone={setDone} onRemove={remove} />
+          );
+        })}
+        {templateName && pickable.length > 0 && (
+          <div className="card space-y-2">
+            <label className="label" htmlFor="add-exercise">Add an exercise to today&apos;s workout</label>
+            <div className="flex flex-wrap gap-2">
+              <select id="add-exercise" value={pickId} onChange={(e) => setPickId(e.target.value)} className="input !w-auto min-w-0 flex-1">
+                <option value="">Choose an exercise…</option>
+                {pickable.map((a) => (
+                  <option key={a.id} value={a.id}>{a.name}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={!pickId}
+                onClick={() => {
+                  updateExtras([...extrasRef.current, pickId]);
+                  setPickId("");
+                }}
+              >
+                Add
+              </button>
+            </div>
+            <p className="text-xs opacity-70">It&apos;s logged with this workout. When you complete it, you can choose to add it to the template.</p>
+          </div>
+        )}
         <div>
           <label className="label" htmlFor="notes">Notes</label>
           <textarea id="notes" name="notes" rows={2} maxLength={500} defaultValue={draft?.notes ?? ""} className="input" />
         </div>
       </div>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {askTemplate && templateName && (
+        <div role="alertdialog" aria-label="Update template" className="space-y-2 rounded-lg border border-orange-500/60 bg-orange-500/10 px-3 py-3 text-sm">
+          <p>
+            You added {extraExercises.map((x) => x.name).join(", ")} to today&apos;s workout. Add {extraExercises.length > 1 ? "them" : "it"} to the template &quot;{templateName}&quot; so {extraExercises.length > 1 ? "they appear" : "it appears"} in future workouts?
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn" onClick={() => sendWithTemplateChoice(true)} disabled={pending}>Add to template and complete</button>
+            <button type="button" className="btn-ghost" onClick={() => sendWithTemplateChoice(false)} disabled={pending}>Just complete</button>
+            <button type="button" className="btn-ghost" onClick={() => setAskTemplate(false)} disabled={pending}>Cancel</button>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <button className="btn w-full sm:w-auto" disabled={pending}>{pending ? "Saving…" : "Complete workout"}</button>
         {confirmDiscard ? (

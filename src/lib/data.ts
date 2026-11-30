@@ -200,11 +200,17 @@ export async function recentWorkouts(userId: string, limit = 5) {
 export type TemplateWithExercises = {
   id: string;
   name: string;
+  archived: boolean;
   exercises: Exercise[]; // ordered, archived excluded
 };
 
-export async function listTemplates(userId: string): Promise<TemplateWithExercises[]> {
-  const ts = await db.select().from(templates).where(eq(templates.userId, userId)).orderBy(asc(templates.createdAt));
+/** The user's templates: active ones by default (what the dashboard and Start use), or the archived ones, or all. */
+export async function listTemplates(userId: string, which: "active" | "archived" | "all" = "active"): Promise<TemplateWithExercises[]> {
+  const where =
+    which === "all"
+      ? eq(templates.userId, userId)
+      : and(eq(templates.userId, userId), eq(templates.archived, which === "archived"));
+  const ts = await db.select().from(templates).where(where).orderBy(asc(templates.createdAt));
   if (ts.length === 0) return [];
   const rows = await db
     .select({ templateId: templateExercises.templateId, position: templateExercises.position, ex: exercises })
@@ -215,13 +221,14 @@ export async function listTemplates(userId: string): Promise<TemplateWithExercis
   return ts.map((t) => ({
     id: t.id,
     name: t.name,
+    archived: t.archived,
     exercises: rows.filter((r) => r.templateId === t.id && !r.ex.archived).map((r) => r.ex),
   }));
 }
 
 export async function getTemplate(userId: string, id: string): Promise<TemplateWithExercises | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const all = await listTemplates(userId);
+  const all = await listTemplates(userId, "all");
   return all.find((t) => t.id === id) ?? null;
 }
 

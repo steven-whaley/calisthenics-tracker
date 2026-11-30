@@ -174,7 +174,7 @@ erDiagram
 |---|---|
 | `users` | `google_sub` (unique), email, name, image, `unit` (lb\|kg), `rounding` (weight rounding increment). |
 | `exercises` | Per-user (archived exercises can be restored from the Exercises page; "Reset progression" returns position and training max to the start, keeping history). `category`, `progression`, `training_max`, `starting_tm`, `increment`, `cycles_per_block`, position (`block_number`, `current_cycle`, `current_week` where **4 = deload**), `sessions_per_week` / `week_sessions_done` (5/3/1-type only: how many times the exercise is done each week, and how many are done so far this week), `jokers_enabled`, `set_count` / `rep_target` (straight sets, duration, bodyweight; for duration `rep_target` is target **seconds**), `duration_increment` (amount added to the target after a successful week: seconds, or reps for weightless straight sets), `next_progression` (bodyweight: the harder variation to move on to), `archived`. |
-| `templates`, `template_exercises` | Named groups of exercises, ordered by `position`. |
+| `templates`, `template_exercises` | Named groups of exercises, ordered by `position`. `templates.archived` hides a template from the dashboard and from Start (the session page 404s and `completeSession` refuses); archived templates are listed and restored at `/templates/archived`. |
 | `sessions` | One training day (optionally from a template), `performed_on` date, `duration_seconds` from the workout timer. |
 | `workouts` | One exercise within a session. **Snapshots** `block_number`, `cycle`, `week` and `training_max` at the time it was done. |
 | `workout_sets` | `kind` (main\|joker), target weight/reps, `is_amrap`, actual weight/reps, `rest_seconds` (rest chosen after the set; null if none). |
@@ -262,6 +262,8 @@ sequenceDiagram
 ```
 
 `/session/[templateId]` and `/workout/[id]` render `WorkoutForm` (one block per exercise, a "Doing it" checkbox, optional jokers). `completeSession` validates ownership and that the submitted week/cycle still matches (a **stale / double-submit guard**, not applied to legacy bodyweight), then writes everything in **one** `db.batch` so a workout and its progression change are atomic.
+
+**Ad hoc exercises:** on a template workout (`/session/[templateId]`) the form offers the user's other active exercises ("Add an exercise to today's workout"). Added exercises are ordinary blocks (same stale guard and progression) and are sent as `extraId` fields. The draft key stays that of the template's own exercises, so adding one doesn't orphan the saved draft or timer; the added ids ride inside the draft as `__extra`. On Complete, if any added exercise is ticked, the form asks whether to add it to the template; "Add to template and complete" sends `addToTemplate=1` and `completeSession` appends the logged ones to the end of `template_exercises` in the same `db.batch` (skipping any already in the template).
 
 ---
 

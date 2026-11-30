@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { WorkoutForm } from "@/components/WorkoutForm";
 import { completeSession } from "@/lib/actions";
-import { getTemplate, getWorkoutDraft } from "@/lib/data";
+import { getTemplate, getWorkoutDraft, listExercises } from "@/lib/data";
 import { draftKeyFor } from "@/lib/draftKey";
 import { toSessionExercise } from "@/lib/session";
 
@@ -11,8 +11,11 @@ export default async function SessionPage({ params }: { params: Promise<{ templa
   return (
     <AppShell>
       {async ({ userId, user: userP }) => {
-        const [user, t] = await Promise.all([userP, getTemplate(userId, templateId)]);
-        if (!t) notFound();
+        const [user, t, allExercises] = await Promise.all([userP, getTemplate(userId, templateId), listExercises(userId)]);
+        if (!t || t.archived) notFound();
+        // Exercises the user can add on the fly (not already in this workout).
+        const inTemplate = new Set(t.exercises.map((e) => e.id));
+        const addable = allExercises.filter((e) => !inTemplate.has(e.id)).map((e) => toSessionExercise(e, user.rounding, user.unit));
         const sessionExercises = t.exercises.map((e) => toSessionExercise(e, user.rounding, user.unit));
         const initialDraft = sessionExercises.length ? await getWorkoutDraft(userId, draftKeyFor(sessionExercises)) : null;
         return (
@@ -31,6 +34,8 @@ export default async function SessionPage({ params }: { params: Promise<{ templa
                 exercises={sessionExercises}
                 unit={user.unit}
                 initialDraft={initialDraft}
+                templateName={t.name}
+                addable={addable}
               />
             )}
           </>
