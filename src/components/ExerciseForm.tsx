@@ -5,6 +5,7 @@ import { ProgressionFields } from "@/components/ProgressionFields";
 import { ProgressionTip } from "@/components/ProgressionTip";
 import type { Exercise } from "@/db/schema";
 import { suggestNextForName } from "@/lib/actions";
+import { BODY_PARTS, BODY_PART_LABELS } from "@/lib/bodyParts";
 import type { CatalogItem } from "@/lib/catalog";
 import {
   BODYWEIGHT_PROGRESSION_TYPES,
@@ -126,6 +127,17 @@ export function ExerciseForm({
           }}
         />
       </div>
+      <fieldset className="sm:col-span-2">
+        <legend className="label">Body parts (optional)</legend>
+        <div className="flex flex-wrap gap-2">
+          {BODY_PARTS.map((p) => (
+            <label key={p} className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-stone-300 px-3 text-sm has-[:checked]:border-orange-600 has-[:checked]:bg-orange-600/10 dark:border-stone-700 sm:min-h-0 sm:py-1">
+              <input type="checkbox" name="bodyPart" value={p} defaultChecked={(exercise?.bodyParts ?? []).includes(p)} className="h-4 w-4" />
+              {BODY_PART_LABELS[p]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div>
         <label className="label" htmlFor="category">Type</label>
         <select

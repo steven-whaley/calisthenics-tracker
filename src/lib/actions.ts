@@ -14,6 +14,7 @@ import { STARTER_CATALOG } from "@/lib/catalog";
 import { parseYouTubeId } from "@/lib/youtube";
 import { toPickable } from "@/lib/pickable";
 import { DRAFT_KEY_PATTERN } from "@/lib/draftKey";
+import { parseBodyParts } from "@/lib/bodyParts";
 import { WARMUP_MAX_ITEMS, WARMUP_MAX_LENGTH, parseWarmup } from "@/lib/warmup";
 import type { PickableExercise } from "@/components/TemplateForm";
 import { getExercise, getTemplate, getWarmup, listExercises, requireUser } from "@/lib/data";
@@ -89,6 +90,7 @@ async function createExerciseFromForm(user: User, formData: FormData): Promise<E
       durationIncrement: d.durationIncrement,
       cyclesPerBlock: d.cyclesPerBlock,
       nextProgression: d.nextProgression,
+      bodyParts: parseBodyParts(formData.getAll("bodyPart")),
     });
   }
 
@@ -109,6 +111,7 @@ async function createExerciseFromForm(user: User, formData: FormData): Promise<E
     .values({
       userId: user.id,
       ...base,
+      bodyParts: parseBodyParts(formData.getAll("bodyPart")),
       startingTm: tm,
       trainingMax: tm,
       // Joker sets are a 5/3/1 concept.
@@ -173,7 +176,7 @@ export async function updateExercise(id: string, formData: FormData) {
     const d = legacyRepsSchema.parse(raw);
     await db
       .update(exercises)
-      .set({ name: d.name, setCount: d.setCount ?? 3, repTarget: d.repTarget ?? null, nextProgression: d.nextProgression ?? null })
+      .set({ name: d.name, setCount: d.setCount ?? 3, repTarget: d.repTarget ?? null, nextProgression: d.nextProgression ?? null, bodyParts: parseBodyParts(formData.getAll("bodyPart")) })
       .where(where);
   } else if (raw.category === "bodyweight") {
     const d = bodyweightSchema.parse(raw);
@@ -191,6 +194,7 @@ export async function updateExercise(id: string, formData: FormData) {
         durationIncrement: d.durationIncrement ?? null,
         cyclesPerBlock: d.cyclesPerBlock,
         nextProgression: d.nextProgression ?? null,
+        bodyParts: parseBodyParts(formData.getAll("bodyPart")),
         ...(switching ? { trainingMax: 0, startingTm: 0, increment: 0, jokersEnabled: false, sessionsPerWeek: 1, ...RESET_POSITION } : {}),
       })
       .where(where);
@@ -204,6 +208,7 @@ export async function updateExercise(id: string, formData: FormData) {
       .update(exercises)
       .set({
         ...base,
+        bodyParts: parseBodyParts(formData.getAll("bodyPart")),
         trainingMax: tm,
         jokersEnabled: base.progression === "531" && formData.get("jokersEnabled") === "on",
         // Keep the in-week session count valid if the weekly total was lowered.

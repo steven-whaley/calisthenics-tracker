@@ -55,6 +55,8 @@ export const exercises = pgTable(
     blockNumber: integer("block_number").notNull().default(1),
     jokersEnabled: boolean("jokers_enabled").notNull().default(false),
     archived: boolean("archived").notNull().default(false),
+    /** Body-part tags (keys from lib/bodyParts.ts), used to filter the exercise list. */
+    bodyParts: text("body_parts").array().notNull().default(sql`'{}'::text[]`),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [index("exercises_user_idx").on(t.userId)],
