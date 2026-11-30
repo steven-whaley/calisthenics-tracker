@@ -13,6 +13,7 @@ export function TemplateForm({
   exercises,
   catalog = [],
   name,
+  warmup = [],
   selectedIds = [],
   submitLabel,
   unit,
@@ -22,6 +23,8 @@ export function TemplateForm({
   /** Library exercises the user has not set up yet; picking one asks for a training max first. */
   catalog?: CatalogItem[];
   name?: string;
+  /** Warm-up checklist items, shown at the top of the workout. */
+  warmup?: string[];
   /** Initially selected exercises, in order. */
   selectedIds?: string[];
   submitLabel: string;
@@ -158,6 +161,19 @@ export function TemplateForm({
       <div>
         <label className="label" htmlFor="name">Template name</label>
         <input id="name" name="name" required maxLength={60} defaultValue={name} className="input" placeholder="Push day" />
+      </div>
+
+      <div>
+        <label className="label" htmlFor="warmup">Warm-up (optional)</label>
+        <textarea
+          id="warmup"
+          name="warmup"
+          rows={4}
+          defaultValue={warmup.join("\n")}
+          className="input"
+          placeholder={"One item per line, e.g.\n2 min jump rope\n10 arm circles each way\n10 band pull-aparts"}
+        />
+        <p className="mt-1 text-xs opacity-70">Shown as a checklist at the top of this workout so you can tick items off. It isn&apos;t tracked or saved with your history.</p>
       </div>
 
       <div className="space-y-2">

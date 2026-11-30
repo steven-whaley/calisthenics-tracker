@@ -19,6 +19,7 @@ export default async function EditTemplate({ params }: { params: Promise<{ id: s
               action={saveTemplate.bind(null, t.id)}
               exercises={toPickable(exs)} catalog={catalog}
               name={t.name}
+              warmup={t.warmup}
               selectedIds={t.exercises.map((e) => e.id)}
               submitLabel="Save"
               unit={user.unit}

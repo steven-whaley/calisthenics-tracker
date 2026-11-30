@@ -14,6 +14,7 @@ import { STARTER_CATALOG } from "@/lib/catalog";
 import { parseYouTubeId } from "@/lib/youtube";
 import { toPickable } from "@/lib/pickable";
 import { DRAFT_KEY_PATTERN } from "@/lib/draftKey";
+import { parseWarmup } from "@/lib/warmup";
 import type { PickableExercise } from "@/components/TemplateForm";
 import { getExercise, getTemplate, listExercises, requireUser } from "@/lib/data";
 
@@ -593,6 +594,8 @@ export async function completeSession(templateId: string | null, formData: FormD
 export async function saveTemplate(id: string | null, formData: FormData) {
   const user = await requireUser();
   const name = z.string().trim().min(1).max(60).parse(formData.get("name"));
+  const warmupItems = parseWarmup(String(formData.get("warmup") ?? ""));
+  const warmup = warmupItems.length ? warmupItems.join("\n") : null;
   const owned = new Set((await listExercises(user.id)).map((e) => e.id));
   const picked = [...owned]
     .filter((eid) => formData.get(`inc_${eid}`) === "on")
@@ -603,10 +606,10 @@ export async function saveTemplate(id: string | null, formData: FormData) {
   let templateId = id;
   if (templateId) {
     if (!(await getTemplate(user.id, templateId))) throw new Error("Template not found");
-    await db.update(templates).set({ name }).where(and(eq(templates.id, templateId), eq(templates.userId, user.id)));
+    await db.update(templates).set({ name, warmup }).where(and(eq(templates.id, templateId), eq(templates.userId, user.id)));
     await db.delete(templateExercises).where(eq(templateExercises.templateId, templateId));
   } else {
-    const [row] = await db.insert(templates).values({ userId: user.id, name }).returning({ id: templates.id });
+    const [row] = await db.insert(templates).values({ userId: user.id, name, warmup }).returning({ id: templates.id });
     templateId = row.id;
   }
   await db

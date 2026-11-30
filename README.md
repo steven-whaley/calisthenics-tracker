@@ -20,7 +20,7 @@ A multi-user workout tracker built around Jim Wendler's **5/3/1**, with pyramid,
   - **Bodyweight exercises**: weightless straight sets (reps) or timed sets (seconds), with an optional amount added to the target after each successful week.
 - **Times per week** (5/3/1, pyramid, reverse pyramid): do an exercise 1-7 times a week and repeat that week's rep scheme every time before moving on to the next week.
 - **Multiple 3-week cycles before a deload** (configurable per exercise). TM increases after each cycle; a deload follows the last cycle; then a new block starts.
-- **Templates** (workout days) with drag-to-reorder, **archive and restore** (archived templates leave the dashboard and can't be started), and a **workout timer** with per-set rest timing. During a template workout you can **add an exercise on the fly**, and on completing it choose whether to add it to the template.
+- **Templates** (workout days) with drag-to-reorder, **archive and restore** (archived templates leave the dashboard and can't be started), and a **workout timer** with per-set rest timing. Each template can have an optional **warm-up checklist** (free-text items, ticked off at the top of the workout; not tracked). During a template workout you can **add an exercise on the fly**, and on completing it choose whether to add it to the template.
 - **Target vs. actual** logging per set, a calendar of past workouts, and a progress table with an est. 1RM chart.
 - **Joker sets** (per-exercise toggle): suggested in 5% steps above the top set, logged separately.
 - **How-to videos**: an *Add video* button on each exercise page searches YouTube (or takes a pasted link) and embeds it as a click-to-play player with a cached thumbnail.

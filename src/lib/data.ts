@@ -20,6 +20,7 @@ import {
   type WorkoutSet,
 } from "@/db/schema";
 import { toCatalogItem } from "@/lib/catalog";
+import { parseWarmup } from "@/lib/warmup";
 
 /** The signed-in user's id from the session cookie (JWT): no database round trip. Redirects to / if signed out. */
 export async function requireUserId(): Promise<string> {
@@ -201,6 +202,8 @@ export type TemplateWithExercises = {
   id: string;
   name: string;
   archived: boolean;
+  /** Warm-up checklist items (see lib/warmup.ts). */
+  warmup: string[];
   exercises: Exercise[]; // ordered, archived excluded
 };
 
@@ -222,6 +225,7 @@ export async function listTemplates(userId: string, which: "active" | "archived"
     id: t.id,
     name: t.name,
     archived: t.archived,
+    warmup: parseWarmup(t.warmup),
     exercises: rows.filter((r) => r.templateId === t.id && !r.ex.archived).map((r) => r.ex),
   }));
 }

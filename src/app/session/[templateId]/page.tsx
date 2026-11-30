@@ -35,6 +35,7 @@ export default async function SessionPage({ params }: { params: Promise<{ templa
                 unit={user.unit}
                 initialDraft={initialDraft}
                 templateName={t.name}
+                warmup={t.warmup}
                 addable={addable}
               />
             )}

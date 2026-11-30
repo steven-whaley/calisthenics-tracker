@@ -515,6 +515,7 @@ export function WorkoutForm({
   unit,
   initialDraft = null,
   templateName,
+  warmup = [],
   addable = [],
 }: {
   action: (formData: FormData) => Promise<void>;
@@ -522,6 +523,8 @@ export function WorkoutForm({
   unit: string;
   /** Template workouts only: its name, and the user's other exercises that can be added on the fly. */
   templateName?: string;
+  /** Template workouts only: the warm-up checklist, ticked off as you go (kept in the draft, never saved to history). */
+  warmup?: string[];
   addable?: SessionExercise[];
   /** The workout in progress saved on the server, restored automatically. */
   initialDraft?: { fields: Fields; updatedAt: string } | null;
@@ -791,6 +794,17 @@ export function WorkoutForm({
         </p>
       )}
       <div key={formKey} className="space-y-4">
+        {warmup.length > 0 && (
+          <fieldset className="card space-y-1">
+            <legend className="px-1 font-semibold">Warm-up</legend>
+            {warmup.map((item, i) => (
+              <label key={i} className="flex min-h-11 items-center gap-2 text-sm sm:min-h-0">
+                <input type="checkbox" className="h-5 w-5 shrink-0" name={`warmup_${i}`} defaultChecked={draft?.[`warmup_${i}`] === "on"} />
+                {item}
+              </label>
+            ))}
+          </fieldset>
+        )}
         <div className="max-w-xs">
           <label className="label" htmlFor="date">Date</label>
           <input id="date" name="date" type="date" required ref={dateRef} defaultValue={draft?.date ?? ""} className="input" />
