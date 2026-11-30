@@ -108,6 +108,19 @@ export const exerciseVideos = pgTable(
   ],
 );
 
+/** A reusable warm-up checklist (one item per line), attachable to any number of templates. Not tracked. */
+export const warmups = pgTable(
+  "warmups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    items: text("items").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("warmups_user_idx").on(t.userId)],
+);
+
 export const templates = pgTable(
   "templates",
   {
@@ -116,8 +129,8 @@ export const templates = pgTable(
     name: text("name").notNull(),
     /** Archived templates are hidden from the dashboard and can't be started; they can be restored. */
     archived: boolean("archived").notNull().default(false),
-    /** Optional warm-up checklist shown at the top of the template's workout: one item per line. Not tracked. */
-    warmup: text("warmup"),
+    /** Optional saved warm-up shown as a checklist at the top of this template's workout. */
+    warmupId: uuid("warmup_id").references(() => warmups.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [index("templates_user_idx").on(t.userId)],
@@ -221,6 +234,7 @@ export const workoutDrafts = pgTable(
 
 export type User = typeof users.$inferSelect;
 export type Exercise = typeof exercises.$inferSelect;
+export type Warmup = typeof warmups.$inferSelect;
 export type Template = typeof templates.$inferSelect;
 export type Workout = typeof workouts.$inferSelect;
 export type WorkoutSet = typeof workoutSets.$inferSelect;

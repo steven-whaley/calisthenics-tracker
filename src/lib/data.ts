@@ -12,6 +12,7 @@ import {
   sessions,
   templateExercises,
   templates,
+  warmups,
   users,
   workoutDrafts,
   workouts,
@@ -202,7 +203,9 @@ export type TemplateWithExercises = {
   id: string;
   name: string;
   archived: boolean;
-  /** Warm-up checklist items (see lib/warmup.ts). */
+  /** The attached saved warm-up (null if none) and its checklist items (see lib/warmup.ts). */
+  warmupId: string | null;
+  warmupName: string | null;
   warmup: string[];
   exercises: Exercise[]; // ordered, archived excluded
 };
@@ -215,6 +218,7 @@ export async function listTemplates(userId: string, which: "active" | "archived"
       : and(eq(templates.userId, userId), eq(templates.archived, which === "archived"));
   const ts = await db.select().from(templates).where(where).orderBy(asc(templates.createdAt));
   if (ts.length === 0) return [];
+  const ws = new Map((await db.select().from(warmups).where(eq(warmups.userId, userId))).map((w) => [w.id, w]));
   const rows = await db
     .select({ templateId: templateExercises.templateId, position: templateExercises.position, ex: exercises })
     .from(templateExercises)
@@ -225,9 +229,21 @@ export async function listTemplates(userId: string, which: "active" | "archived"
     id: t.id,
     name: t.name,
     archived: t.archived,
-    warmup: parseWarmup(t.warmup),
+    warmupId: t.warmupId && ws.has(t.warmupId) ? t.warmupId : null,
+    warmupName: t.warmupId ? ws.get(t.warmupId)?.name ?? null : null,
+    warmup: parseWarmup(t.warmupId ? ws.get(t.warmupId)?.items : null),
     exercises: rows.filter((r) => r.templateId === t.id && !r.ex.archived).map((r) => r.ex),
   }));
+}
+
+export async function listWarmups(userId: string) {
+  return db.select().from(warmups).where(eq(warmups.userId, userId)).orderBy(asc(warmups.name));
+}
+
+export async function getWarmup(userId: string, id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const [row] = await db.select().from(warmups).where(and(eq(warmups.id, id), eq(warmups.userId, userId)));
+  return row ?? null;
 }
 
 export async function getTemplate(userId: string, id: string): Promise<TemplateWithExercises | null> {

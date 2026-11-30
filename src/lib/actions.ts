@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
-import { exerciseCatalog, exerciseCatalogVideos, exerciseVideos, exercises, issueReports, sessions, templateExercises, templates, users, workoutDrafts, workouts, workoutSets, type Exercise, type User } from "@/db/schema";
+import { exerciseCatalog, exerciseCatalogVideos, exerciseVideos, exercises, issueReports, sessions, templateExercises, templates, users, warmups, workoutDrafts, workouts, workoutSets, type Exercise, type User } from "@/db/schema";
 import { BODYWEIGHT_PROGRESSION_TYPES, FORM_PROGRESSION_TYPES, MAX_SESSIONS_PER_WEEK, advance, usesSessionsPerWeek, isStraightLike, isWeightless, effectiveRounding, evaluateStraightSets, mainSets, roundWeight, schemeConfigOf, type WeekNumber } from "@/lib/531";
 import { suggestNextProgression } from "@/ai/suggest";
 import { UserFacingError, insertExercise } from "@/lib/exercises";
@@ -14,9 +14,9 @@ import { STARTER_CATALOG } from "@/lib/catalog";
 import { parseYouTubeId } from "@/lib/youtube";
 import { toPickable } from "@/lib/pickable";
 import { DRAFT_KEY_PATTERN } from "@/lib/draftKey";
-import { parseWarmup } from "@/lib/warmup";
+import { WARMUP_MAX_ITEMS, WARMUP_MAX_LENGTH, parseWarmup } from "@/lib/warmup";
 import type { PickableExercise } from "@/components/TemplateForm";
-import { getExercise, getTemplate, listExercises, requireUser } from "@/lib/data";
+import { getExercise, getTemplate, getWarmup, listExercises, requireUser } from "@/lib/data";
 
 const num = (min: number, max: number) => z.coerce.number().min(min).max(max);
 
@@ -594,8 +594,9 @@ export async function completeSession(templateId: string | null, formData: FormD
 export async function saveTemplate(id: string | null, formData: FormData) {
   const user = await requireUser();
   const name = z.string().trim().min(1).max(60).parse(formData.get("name"));
-  const warmupItems = parseWarmup(String(formData.get("warmup") ?? ""));
-  const warmup = warmupItems.length ? warmupItems.join("\n") : null;
+  // The attached warm-up (optional); must be one of the user's own.
+  const warmupIdRaw = String(formData.get("warmupId") ?? "");
+  const warmupId = warmupIdRaw && (await getWarmup(user.id, warmupIdRaw)) ? warmupIdRaw : null;
   const owned = new Set((await listExercises(user.id)).map((e) => e.id));
   const picked = [...owned]
     .filter((eid) => formData.get(`inc_${eid}`) === "on")
@@ -606,10 +607,10 @@ export async function saveTemplate(id: string | null, formData: FormData) {
   let templateId = id;
   if (templateId) {
     if (!(await getTemplate(user.id, templateId))) throw new Error("Template not found");
-    await db.update(templates).set({ name, warmup }).where(and(eq(templates.id, templateId), eq(templates.userId, user.id)));
+    await db.update(templates).set({ name, warmupId }).where(and(eq(templates.id, templateId), eq(templates.userId, user.id)));
     await db.delete(templateExercises).where(eq(templateExercises.templateId, templateId));
   } else {
-    const [row] = await db.insert(templates).values({ userId: user.id, name, warmup }).returning({ id: templates.id });
+    const [row] = await db.insert(templates).values({ userId: user.id, name, warmupId }).returning({ id: templates.id });
     templateId = row.id;
   }
   await db
@@ -617,6 +618,30 @@ export async function saveTemplate(id: string | null, formData: FormData) {
     .values(picked.map((p, i) => ({ templateId: templateId!, exerciseId: p.eid, position: i })));
   revalidatePath("/", "layout");
   redirect("/templates");
+}
+
+/** Create or update a saved warm-up. Editing one changes it everywhere it is attached. */
+export async function saveWarmup(id: string | null, formData: FormData) {
+  const user = await requireUser();
+  const name = z.string().trim().min(1, "Name is required").max(60).parse(formData.get("name"));
+  const items = parseWarmup(String(formData.get("items") ?? ""));
+  if (items.length === 0) throw new Error(`Add at least one warm-up item (up to ${WARMUP_MAX_ITEMS}, ${WARMUP_MAX_LENGTH} characters each)`);
+  if (id) {
+    if (!(await getWarmup(user.id, id))) throw new Error("Warm-up not found");
+    await db.update(warmups).set({ name, items: items.join("\n") }).where(and(eq(warmups.id, id), eq(warmups.userId, user.id)));
+  } else {
+    await db.insert(warmups).values({ userId: user.id, name, items: items.join("\n") });
+  }
+  revalidatePath("/", "layout");
+  redirect("/templates/warmups");
+}
+
+/** Delete a saved warm-up; templates using it simply have no warm-up afterwards. */
+export async function deleteWarmup(id: string) {
+  const user = await requireUser();
+  await db.delete(warmups).where(and(eq(warmups.id, id), eq(warmups.userId, user.id)));
+  revalidatePath("/", "layout");
+  redirect("/templates/warmups");
 }
 
 /** Hide a template from the dashboard and Start; it stays on the Archived templates page until restored or deleted. */
