@@ -1,4 +1,5 @@
 import { generateText } from "ai";
+import { ladderSuggestion } from "../lib/progressionLadders";
 import { COACH_FALLBACK_MODELS, COACH_MODEL } from "./models";
 import { COACH_PROMPT } from "./prompt";
 
@@ -19,10 +20,12 @@ export function parseSuggestion(raw: string): string | null {
 }
 
 /**
- * Ask the coach model (same free gateway models and prompt as the chat) for the next, harder
- * variation of a bodyweight exercise. Returns null when there is no sensible suggestion.
+ * The next, harder variation of a bodyweight exercise. Common skills come from the hard-coded ladders; other
+ * names are sent to the coach model (same free gateway models and prompt as the chat). Returns null when there is no sensible suggestion.
  */
 export async function suggestNextProgression(exerciseName: string, userId: string): Promise<string | null> {
+  const known = ladderSuggestion(exerciseName);
+  if (known !== undefined) return known;
   const { text } = await generateText({
     model: COACH_MODEL,
     system: COACH_PROMPT,

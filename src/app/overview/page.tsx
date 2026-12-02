@@ -25,7 +25,7 @@ const FEATURES: Item[] = [
   { icon: "📚", title: "Exercise library", text: "Default exercises every user can start from, with suggested progression and sets/reps. Managed by admins, including videos." },
   { icon: "▶️", title: "How-to videos", text: "Search YouTube or paste a link; click-to-play player with a cached thumbnail." },
   { icon: "♻️", title: "Reset, archive, restore", text: "Progression can be reset; exercises are archived (never deleted) after a confirmation and can be restored." },
-  { icon: "🤖", title: "AI coach", text: "Estimates a training max, projects a progression and adds exercises after the user approves." },
+  { icon: "🤖", title: "AI coach", text: "Goal-based advice on programs and progressions; estimates a training max and adds exercises after the user approves." },
   { icon: "📱", title: "Phone-first", text: "Installable, large touch targets, and unfinished workouts saved locally so they survive reloads and failed saves." },
   { icon: "👤", title: "Profiles", text: "Google sign-in, per-user data isolation, lb/kg units and weight rounding." },
 ];
@@ -91,7 +91,7 @@ const VERCEL: Item[] = [
 const IMPROVEMENTS: Item[] = [
   { icon: "⚙️", title: "Cache in-progress workouts", text: "Keep drafts in Redis (for example Upstash) and write Postgres once on completion. Fewer writes; costs another service and makes drafts volatile." },
   { icon: "🗓️", title: "Coach builds templates from goals", text: "Let the coach propose and optionally create templates. Needs a new security model: typed tools only, userId bound by the server, propose-then-approve, prompt-injection defences and rate limits." },
-  { icon: "⏱️", title: "Faster next-progression suggestion", text: "Cache by exercise name, seed common answers in the library, use a cheaper call, move it off the critical path, or race the models." },
+  { icon: "⏱️", title: "Faster next-progression suggestion", text: "Common skill progressions are already hard-coded; beyond that, cache by exercise name, seed more answers, use a cheaper call, move it off the critical path, or race the models." },
   { icon: "📚", title: "Coach knowledge sources and better models", text: "Add retrieval over curated calisthenics references with citations, and move to stronger paid models checked against an evaluation set. Today's free models and no-retrieval design were chosen to keep costs minimal while building and testing. Many of the best-vetted calisthenics sources are copyrighted and may not be suitable to include; consider openly licensed, original or licensed content, or linking out." },
   { icon: "📥", title: "Import existing data (CSV)", text: "Import exercises, training maxes and history with a dry-run preview, validation, all-or-nothing batches and duplicate detection." },
   { icon: "📦", title: "Bulk exercise creation (CSV)", text: "Create many exercises at once through the existing validation, with per-row errors and a downloadable template." },

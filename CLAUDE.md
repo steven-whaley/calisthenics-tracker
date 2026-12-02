@@ -16,7 +16,7 @@ Next.js 16 (App Router, React 19, Tailwind 4) · Neon Postgres via Drizzle (HTTP
 ```bash
 nvm use                 # Node 26
 npm run dev
-npm test                # vitest: progression engine + suggestion parser
+npm test                # vitest: progression engine, ladders, suggestion parser and helpers
 npm run lint
 npx tsc --noEmit
 npm run build
@@ -38,7 +38,7 @@ Env vars (see `.env.example`): `ADMIN_EMAILS` (comma-separated; who can manage t
 - Every view must handle bodyweight/weightless exercises (`isWeightless()`, legacy `progression === "reps"`); see [design.md](design.md#progression-engine).
 - Tailwind component classes (`.card`, `.btn`, `.btn-ghost`, `.input`, `.label`, `.th`, `.td`) live in `src/app/globals.css`.
 - Keep the phone-first details described in [design.md](design.md#mobile) (16px inputs below `sm`, 44px buttons, `inputMode` on number fields, bottom nav).
-- The coach's `COACH_PROMPT` in `src/ai/prompt.ts` is **kept verbatim from the product requirements (typos included)**. Coach models must stay zero-priced: re-run `npm run check:models` if models change.
+- The coach's role prompt is `COACH_PROMPT` in `src/ai/prompt.ts` (also the system prompt for next-progression suggestions); its tool-usage notes are in `src/ai/coach.ts`. Coach models must stay zero-priced: re-run `npm run check:models` if models change.
 - Schema changes: edit `src/db/schema.ts`, then push to the **Neon `preview` branch** and test there. Production gets the change **only as part of creating/merging the PR from `preview` that requires it** (see "Databases"), never earlier. Apply it before the code that uses it is deployed, and prefer additive changes (nullable or defaulted columns; no drops/renames/type changes).
 
 ## Databases (Neon branching): procedure

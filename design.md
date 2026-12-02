@@ -93,6 +93,7 @@ src/
 ├── lib/
 │   ├── 531.ts                 PURE progression engine (schemes, advance, projection, jokers, straight-set rule)
 │   ├── 531.test.ts            engine tests (vitest)
+│   ├── progressionLadders.ts  hard-coded calisthenics progressions (no model call needed)
 │   ├── data.ts                read queries, all scoped by userId; requireUser()
 │   ├── actions.ts             "use server" actions (exercise/template/profile CRUD, completeSession, coach helpers)
 │   ├── exercises.ts           insertExercise(): shared by the form-adjacent code and the coach tool
@@ -375,7 +376,8 @@ flowchart LR
 
 - **Endpoint:** `/coach` (client `CoachChat`, `useChat`) calls `POST /api/chat`, which uses `createAgentUIStreamResponse` with a per-request `ToolLoopAgent` (`src/ai/coach.ts`).
 - **Rendering replies:** markdown (`react-markdown` + `remark-gfm`, styled by the `.md` class in `globals.css`). Raw HTML is not rendered, so model output can't inject markup. The user's own messages stay plain text.
-- **Prompt:** `COACH_PROMPT` in `src/ai/prompt.ts`, **kept verbatim from the product requirements (typos included)**, followed by tool-usage notes.
+- **Prompt:** `COACH_PROMPT` in `src/ai/prompt.ts` states the coach's role and tasks; `src/ai/coach.ts` appends the tool-usage notes. `src/ai/suggest.ts` uses `COACH_PROMPT` as its system prompt too.
+- **No citations:** the prompt deliberately does not ask for sources. Without web search the models cited references that don't exist; revisit when moving to models that support web search.
 - **Deterministic math in code, not the LLM:** `calculateTrainingMax` and `projectProgression` call the same engine the app uses.
 - **Human in the loop:** `addExercise` requires approval (`toolApproval`); the UI shows an *Add it / Cancel* card.
 - **Free models only** (`src/ai/models.ts`). Avoid `reflection/beam` (price varies by provider); `npm run check:models` guards this. Free models have no data-retention guarantees, so sensitive data stays out of prompts.
@@ -384,7 +386,9 @@ flowchart LR
 
 ### Next-progression suggestions
 
-- `src/ai/suggest.ts` asks the same models for the next harder variation of a bodyweight exercise (e.g. Pike HSPU → Elevated pike HSPU).
+- `src/ai/suggest.ts` returns the next harder variation of a bodyweight exercise (e.g. Pike HSPU → Elevated pike HSPU).
+- **Hard-coded ladders first** (`src/lib/progressionLadders.ts`): HSPU, planche, front lever, pistol squat and muscle-up. A name on a ladder needs no model call; the last step has no suggestion. Only exact steps and listed spellings match.
+- **Model fallback:** any other name is sent to the same models as the coach.
 - Used by the exercise form (automatically when the name is entered, or via "Ask coach") and the exercise page.
 - For every bodyweight type (straight sets, timed sets, legacy reps), `moveToNextProgression` archives the exercise, creates the next variation with the same type and targets, and swaps it into templates.
 
