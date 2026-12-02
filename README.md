@@ -25,7 +25,7 @@ A multi-user workout tracker built around Jim Wendler's **5/3/1**, with pyramid,
 - **Target vs. actual** logging per set, a calendar of past workouts, and a progress table with an est. 1RM chart.
 - **Joker sets** (per-exercise toggle): suggested in 5% steps above the top set, logged separately.
 - **How-to videos**: an *Add video* button on each exercise page searches YouTube (or takes a pasted link) and embeds it as a click-to-play player with a cached thumbnail.
-- **AI coach**, a personal trainer for your goals: it suggests progression styles, harder calisthenics variations and programs, cites sources (from the model's memory; it can't browse), estimates a training max, projects a progression and adds exercises (with your approval).
+- **AI coach**, a personal trainer for your goals: it suggests progression styles, harder calisthenics variations and programs, estimates a training max, projects a progression and adds exercises (with your approval).
 - **Phone-first**: installable, unfinished workouts are saved locally and survive reloads and failed saves.
 - **Profiles**: each user's data is isolated; Google login; units (lb/kg) and weight rounding.
 
@@ -134,6 +134,7 @@ The suggestion is slow because it waits for a reasoning model on the free tier (
 Today the coach answers from its system prompt and the model's general training, with the free models listed in `src/ai/models.ts`. Two upgrades would make its advice more grounded and reliable:
 - **Knowledge sources.** Retrieval over a curated set of calisthenics and strength-training references (progression ladders, form cues, programming guidance), so answers can cite a source instead of relying on model memory. This needs an ingestion and retrieval design (embeddings in Postgres with pgvector, or a hosted search), source attribution in replies, and a way to keep the library current.
 - **Better models.** Move from the free models to stronger paid ones (the AI Gateway makes this a model-string change plus a budget), with an evaluation set of coaching questions to confirm the change is actually better. `npm run check:models` and the zero-price rule would be replaced by a spend limit per user.
+- **Citations and web search.** The prompt briefly asked the coach to cite sources, but without web search it cited references that don't exist, so that was removed. Add it back once the coach uses models that support web search.
 - **Why it is not built.** The current choices (free, zero-priced models; no retrieval layer) were made to keep costs minimal while the app is built and tested, not because they are the best for coaching quality.
 - **Copyright caveat.** Many of the best-vetted calisthenics training sources (books, paid programs, courses, and most articles and videos from established coaches) are protected by copyright and may not be suitable to copy into a knowledge base. Realistic options are openly licensed or public-domain material, content written for the app, licensed sources with permission, or linking out to the original instead of ingesting it. Each source's license needs checking before it is included.
 

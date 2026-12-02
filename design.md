@@ -377,7 +377,7 @@ flowchart LR
 - **Endpoint:** `/coach` (client `CoachChat`, `useChat`) calls `POST /api/chat`, which uses `createAgentUIStreamResponse` with a per-request `ToolLoopAgent` (`src/ai/coach.ts`).
 - **Rendering replies:** markdown (`react-markdown` + `remark-gfm`, styled by the `.md` class in `globals.css`). Raw HTML is not rendered, so model output can't inject markup. The user's own messages stay plain text.
 - **Prompt:** `COACH_PROMPT` in `src/ai/prompt.ts` states the coach's role and tasks; `src/ai/coach.ts` appends the tool-usage notes. `src/ai/suggest.ts` uses `COACH_PROMPT` as its system prompt too.
-- **Citations:** the prompt asks for sources (preferred ones listed there) and forbids invented links. The coach has no web access, so citations are unverified model recall.
+- **No citations:** the prompt deliberately does not ask for sources. Without web search the models cited references that don't exist; revisit when moving to models that support web search.
 - **Deterministic math in code, not the LLM:** `calculateTrainingMax` and `projectProgression` call the same engine the app uses.
 - **Human in the loop:** `addExercise` requires approval (`toolApproval`); the UI shows an *Add it / Cancel* card.
 - **Free models only** (`src/ai/models.ts`). Avoid `reflection/beam` (price varies by provider); `npm run check:models` guards this. Free models have no data-retention guarantees, so sensitive data stays out of prompts.
