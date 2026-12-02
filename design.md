@@ -14,7 +14,7 @@
 | | |
 |---|---|
 | **Users** | Many; each user's data is fully isolated. Sign-in is Google only. |
-| **Rendering** | Every page is per-user and server-rendered on demand (no static or cached pages; the exceptions are the public, static `/overview` page and the cached YouTube thumbnail route, `/api/yt-thumb/<id>`). |
+| **Rendering** | Cache Components is on. App pages are partially prerendered: a static frame is built ahead of time and everything per-user is rendered on request and streamed in. `/overview` is fully static, and API routes are dynamic. No page data is cached (see [decision 2](#key-decisions)). |
 | **Backend** | None separate: Next.js server components and server actions run on Vercel and talk to Postgres. |
 | **Primary device** | Phones, used mid-workout (see [Mobile](#mobile)). |
 
@@ -350,7 +350,7 @@ Workouts happen on a phone in the gym, so the UI is phone-first.
 | # | Decision | Why |
 |---|---|---|
 | 1 | **Server components and server actions instead of a data API** | Pages read the database on the server and every write is a server action, so there is no REST/GraphQL layer for exercises, workouts or templates to build and secure. The few API routes that exist (coach chat, video search, thumbnails, sign-in) serve streaming and external services, not app data. The signed-in user is checked before any database call, and ownership checks live in one place. |
-| 2 | **Partial prerendering of the shell, but no cached page data** (`cacheComponents` on) | Every page is per-user data; there is nothing shareable to cache, so only the static frame (nav fallback and skeleton) is prerendered and everything user-specific streams behind `<Suspense>`. The exception is `/api/yt-thumb/<id>`, whose images are the same for everyone and are cached with an immutable one-year header (decision 14). |
+| 2 | **Partial prerendering of the shell, but no cached page data** (`cacheComponents` on) | Every page behind sign-in is per-user data, so there is nothing shareable to cache: only the static frame (the `AppShell` nav and skeleton, or the landing page's fixed content) is prerendered, and everything user-specific streams behind `<Suspense>`. There is no `'use cache'` or ISR anywhere. `/overview` has no per-user content and is fully static. The responses cached with an immutable one-year header are `/api/yt-thumb/<id>` (decision 14) and the generated app icons, `/pwa-icon/<size>?v=N`, which are the same for everyone. |
 | 3 | **Neon HTTP driver + `db.batch`** | Works well with serverless; atomic multi-statement writes without interactive transactions. |
 | 4 | **Pure progression engine** | One source of truth for the UI, server actions and the coach; trivially unit-testable. |
 | 5 | **Workouts snapshot TM, cycle and week** | History is stable even when an exercise is edited or changes progression type. |

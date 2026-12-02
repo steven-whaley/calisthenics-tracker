@@ -7,7 +7,7 @@ Multi-user workout tracker (formerly "5/3/1 Tracker"; the repo and Vercel projec
 ## Stack at a glance
 Next.js 16 (App Router, React 19, Tailwind 4) · Neon Postgres via Drizzle (HTTP driver) · Auth.js v5 (Google, JWT) · Vercel AI SDK 7 via AI Gateway (free models only) · Vercel hosting. Details and rationale: [design.md](design.md#tech-stack).
 
-- `AGENTS.md` warns this Next.js differs from older versions: read `node_modules/next/dist/docs/` before using unfamiliar APIs (e.g. `params`/`searchParams` are Promises; `cacheComponents` is ON in `next.config.ts` for partial prerendering of the `AppShell` frame; page data is per-user and uncached, and the only cached response is the immutable YouTube thumbnail route `/api/yt-thumb/<id>`).
+- `AGENTS.md` warns this Next.js differs from older versions: read `node_modules/next/dist/docs/` before using unfamiliar APIs (e.g. `params`/`searchParams` are Promises; `cacheComponents` is ON in `next.config.ts` for partial prerendering of the `AppShell` frame; page data is per-user and uncached; the only immutable-cached responses are `/api/yt-thumb/<id>` and `/pwa-icon/<size>?v=N`).
 - **Node 26** via `.nvmrc` (the shell default may be older; Next 16 and the AI SDK need Node >= 22; `nvm use` first).
 - Neon's HTTP driver has no interactive transactions; use `db.batch([...])` for atomic multi-statement writes.
 - Don't write AI SDK code from memory: check `node_modules/ai/docs/` (v7 differs from older versions, e.g. `isStepCount`, `toolApproval`, `createAgentUIStreamResponse({ uiMessages })`).

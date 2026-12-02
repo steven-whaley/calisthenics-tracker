@@ -36,8 +36,8 @@ const DECISION_GROUPS: { title: string; blurb: string; items: Item[] }[] = [
     blurb: "How the system is put together: rendering, data, auth, caching and external services.",
     items: [
       { icon: "🧩", title: "Server components and server actions, not a data API", text: "No REST/GraphQL layer to build and secure; the signed-in user is checked before any database call." },
-      { icon: "🚫", title: "No static caching or ISR for pages", text: "Every page is per-user data. The one cached response is the YouTube thumbnail route (immutable, one year)." },
-      { icon: "🌊", title: "Suspense streaming to speed up rendering", text: "Cache Components is on, so every page is partially prerendered: the static shell (nav and a skeleton) is served immediately, and the session read, user lookup and page queries stream in behind it. Page data is per-user, so nothing user-specific is cached." },
+      { icon: "🚫", title: "No cached page data and no ISR", text: "Signed-in pages are all per-user data. Only content that is the same for everyone is cached or prerendered: static page shells, this overview, YouTube thumbnails and app icons." },
+      { icon: "🌊", title: "Partial prerendering with Suspense streaming", text: "Cache Components is on. Signed-in pages and the landing page send a prerendered static shell at once, and per-user content streams in behind Suspense boundaries. This overview is fully static; API routes are dynamic." },
       { icon: "🐘", title: "Neon HTTP driver with db.batch", text: "Serverless friendly; atomic multi-statement writes without interactive transactions." },
       { icon: "🌿", title: "Separate Neon branches for preview and production", text: "Preview and production data never mix; testing happens against realistic data in the persistent preview branch." },
       { icon: "🔑", title: "Google-only sign-in with JWT sessions", text: "No passwords or session table; our own users.id is the stable key." },
@@ -82,7 +82,8 @@ const VERCEL: Item[] = [
   { icon: "🚪", title: "AI Gateway", text: "The coach reaches free models through plain provider/model strings, with fallbacks between them.", href: "https://vercel.com/docs/ai-gateway" },
   { icon: "🪪", title: "OIDC tokens", text: "AI Gateway authenticates with the Vercel OIDC token, so there is no API key to store (about 12 hours when pulled locally).", href: "https://vercel.com/docs/oidc" },
   { icon: "🧱", title: "Marketplace: Neon", text: "The Neon integration provisions the Postgres database and the connection variables.", href: "https://vercel.com/docs/marketplace-storage" },
-  { icon: "🚀", title: "CDN cache", text: "The thumbnail route is served with an immutable cache header and cached at the edge and in browsers.", href: "https://vercel.com/docs/caching/cdn-cache" },
+  { icon: "🚀", title: "CDN cache", text: "YouTube thumbnails and the generated app icons are served with immutable cache headers and cached at the edge and in browsers.", href: "https://vercel.com/docs/caching/cdn-cache" },
+  { icon: "🧊", title: "Partial Prerendering", text: "Next.js Cache Components builds each page's static shell ahead of time; Vercel serves it first and streams the per-user parts from a function.", href: "https://vercel.com/docs/partial-prerendering" },
   { icon: "🔐", title: "Environment variables", text: "Secrets and settings are set per environment (Preview and Production); new values reach only new deployments.", href: "https://vercel.com/docs/environment-variables" },
   { icon: "⏪", title: "Instant Rollback", text: "Promote an earlier Production deployment without rebuilding.", href: "https://vercel.com/docs/instant-rollback" },
 ];
