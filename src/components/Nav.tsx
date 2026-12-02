@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { signOut } from "@/auth";
 import { BottomNav } from "@/components/BottomNav";
 import { Brand } from "@/components/Logo";
@@ -31,7 +32,10 @@ export function Nav({ name, image }: { name?: string | null; image?: string | nu
           </div>
         </div>
       </header>
-      <BottomNav signOutAction={signOutAction} />
+      {/* The active tab comes from the URL path (request-time data), so it streams in behind its own boundary. */}
+      <Suspense fallback={null}>
+        <BottomNav signOutAction={signOutAction} />
+      </Suspense>
     </>
   );
 }

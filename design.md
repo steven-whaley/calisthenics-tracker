@@ -14,7 +14,7 @@
 | | |
 |---|---|
 | **Users** | Many; each user's data is fully isolated. Sign-in is Google only. |
-| **Rendering** | Every page is per-user and server-rendered on demand (no static or cached pages; the exceptions are the public, static `/overview` page and the cached YouTube thumbnail route, `/api/yt-thumb/<id>`). |
+| **Rendering** | Cache Components is on. App pages are partially prerendered: a static frame is built ahead of time and everything per-user is rendered on request and streamed in. `/overview` is fully static, and API routes are dynamic. What is cached is listed in [decision 2](#key-decisions). |
 | **Backend** | None separate: Next.js server components and server actions run on Vercel and talk to Postgres. |
 | **Primary device** | Phones, used mid-workout (see [Mobile](#mobile)). |
 
@@ -73,7 +73,7 @@ flowchart TB
 
 | Layer | Choice | Notes |
 |---|---|---|
-| Framework | **Next.js 16** (App Router, React 19, Tailwind 4) | This Next.js differs from older versions: read `node_modules/next/dist/docs/` before using unfamiliar APIs. `params` and `searchParams` are Promises. `cacheComponents` is intentionally **off** because every page is per-user dynamic. |
+| Framework | **Next.js 16** (App Router, React 19, Tailwind 4) | This Next.js differs from older versions: read `node_modules/next/dist/docs/` before using unfamiliar APIs. `params` and `searchParams` are Promises. `cacheComponents` is **on** (partial prerendering of the `AppShell` frame). |
 | Database | **Neon Postgres** via **Drizzle ORM** + `@neondatabase/serverless` | HTTP driver, so there are **no interactive transactions**; use `db.batch([...])` for atomic multi-statement writes. |
 | Auth | **Auth.js v5** (`next-auth@beta`), Google only, JWT sessions | `src/auth.ts` upserts a `users` row on first sign-in and stores our own `users.id` in the token. Requires a verified Google email. |
 | AI | **Vercel AI SDK 7** (`ai`, `@ai-sdk/react`) through **Vercel AI Gateway** | Plain `provider/model` strings. Only zero-priced models are used. |
@@ -116,7 +116,36 @@ scripts/
 └── smoke-live.sh              post-push smoke test of the live preview
 ```
 
-Pages use `<AppShell>{({ userId, user }) => ...}</AppShell>`, a render-prop. `AppShell` reads the user id from the session cookie (JWT, no database), starts loading the user row **without waiting for it**, and passes the page `userId` plus `user` (a Promise of the row). A page starts its queries with `userId` and awaits `user` in the same `Promise.all`, so the user lookup and the page's first queries overlap instead of running back to back (about one database round trip saved per page). `AppShell` then streams: the nav (with a user-less fallback) and the page body each sit in their own `<Suspense>` boundary, so after only the session-cookie read the browser already has the frame and a skeleton, and the user row and page content stream in as their queries finish. Unauthenticated visitors are redirected to `/` before streaming starts; a missing user row redirects too (Next handles a redirect thrown after streaming began). Server actions use `requireUser()` (id + row) instead.
+### Page rendering with `AppShell`
+
+**Summary:** pages render inside `<AppShell>`, which serves a prerendered frame at once and streams in everything per-user.
+
+**The render-prop contract**
+
+- Pages use `<AppShell>{({ userId, user }) => ...}</AppShell>`.
+- `AppShell` reads the user id from the session cookie (JWT, no database).
+- It starts loading the user row **without waiting for it**, and passes the page `userId` plus `user` (a Promise of the row).
+- A page starts its queries with `userId` and awaits `user` in the same `Promise.all`, so the user lookup and the first queries overlap (about one database round trip saved per page).
+- A missing user row redirects.
+- Server actions use `requireUser()` (id + row) instead.
+
+**Streaming order** (`cacheComponents` on, with `partialPrefetching` as Next recommends alongside it)
+
+1. `AppShell` is a synchronous component. Its outer `<Suspense>` fallback (the user-less nav plus a page skeleton) is the **static shell**, prerendered at build time and served immediately (`x-nextjs-postponed`).
+2. `ShellBody`, behind that boundary, reads the session cookie.
+3. The nav and the page body then stream in, each through its own boundary, as their data resolves.
+
+**Rules for request data**
+
+- Never read `params`, `searchParams`, `cookies()` or `usePathname()` outside a `<Suspense>`.
+- Pages read `params`/`searchParams` inside the render function, so the page component is not `async`.
+- `BottomNav` uses `usePathname()`, so it sits in its own boundary.
+
+**Redirects and the landing page**
+
+- The shell is sent before the session is read, so an unauthenticated visitor gets the shell with a redirect delivered in the stream, not an up-front 307. No user data is in the shell.
+- The landing page does the same for signed-in users.
+- Its test-login form is rendered at request time (`await connection()`), so a build-time vs runtime env difference can never cause a hydration mismatch.
 
 ---
 
@@ -173,19 +202,45 @@ erDiagram
 | Table | Purpose |
 |---|---|
 | `users` | `google_sub` (unique), email, name, image, `unit` (lb\|kg), `rounding` (weight rounding increment). |
-| `exercises` | Per-user (archived exercises can be restored from the Exercises page; "Reset progression" returns position and training max to the start, keeping history). `category`, `progression`, `training_max`, `starting_tm`, `increment`, `cycles_per_block`, position (`block_number`, `current_cycle`, `current_week` where **4 = deload**), `sessions_per_week` / `week_sessions_done` (5/3/1-type only: how many times the exercise is done each week, and how many are done so far this week), `jokers_enabled`, `set_count` / `rep_target` (straight sets, duration, bodyweight; for duration `rep_target` is target **seconds**), `duration_increment` (amount added to the target after a successful week: seconds, or reps for weightless straight sets), `next_progression` (bodyweight: the harder variation to move on to), `archived`. `body_parts` (text[], default empty) holds body-part tags (`src/lib/bodyParts.ts`: chest, back, shoulders, arms, legs, core, full_body) set in the exercise form and used by the Exercises screen filter (`?part=` query params, any-of match). |
+| `exercises` | A user's exercises, with their progression settings and position. See [Exercise columns](#exercise-columns). |
 | `templates`, `template_exercises` | Named groups of exercises, ordered by `position`. `templates.archived` hides a template from the dashboard and from Start (the session page 404s and `completeSession` refuses); archived templates are listed and restored at `/templates/archived`. `templates.warmupId` optionally points to a saved warm-up (`ON DELETE SET NULL`). |
 | `warmups` | A user's reusable warm-up checklists: `name` and `items` (one per line, max 20 of 100 chars, parsed by `src/lib/warmup.ts`). Managed at `/templates/warmups`; editing one changes every template that uses it. |
 | `sessions` | One training day (optionally from a template), `performed_on` date, `duration_seconds` from the workout timer. |
 | `workouts` | One exercise within a session. **Snapshots** `block_number`, `cycle`, `week` and `training_max` at the time it was done. |
 | `workout_sets` | `kind` (main\|joker), target weight/reps, `is_amrap`, actual weight/reps, `rest_seconds` (rest chosen after the set; null if none). |
 | `workout_drafts` | The autosaved in-progress workout (server-side copy of the browser draft). |
-| `exercise_catalog` | **Global** library of default exercises (not per-user, so the one exception to userId scoping): name, category, suggested progression and sets/reps. No training max. A user's own `exercises` row is created from an entry when they set it up. Managed by admins at `/admin/catalog`. |
+| `exercise_catalog` | **Global** library of default exercises. See [Exercise library](#exercise-library). |
 | `exercise_catalog_videos` | How-to videos on a library entry (`youtube_id`, `title`). Copied into `exercise_videos` when a user creates an exercise from that entry (hidden `catalogId` field); later library changes do not touch existing exercises. |
 | `exercise_videos` | YouTube how-to videos attached to an exercise (`youtube_id`, `title`; unique per exercise). Shown on the exercise page as click-to-play players. |
 | `issue_reports` | Rows created by the in-app issue form, alongside the GitHub issue. |
 
-**Design rules**
+### Exercise columns
+
+| Group | Columns |
+|---|---|
+| Type | `category`, `progression` |
+| Weight | `training_max`, `starting_tm`, `increment` |
+| Position | `block_number`, `current_cycle`, `current_week` (**4 = deload**), `cycles_per_block` |
+| Times per week (5/3/1-type only) | `sessions_per_week` (how often it is done each week), `week_sessions_done` (how many are done so far this week) |
+| Sets | `set_count`, `rep_target` (straight sets, duration, bodyweight; for duration it is target **seconds**) |
+| Growth | `duration_increment` (added to the target after a successful week: seconds, or reps for weightless straight sets) |
+| Options | `jokers_enabled`, `next_progression` (bodyweight: the harder variation to move on to), `archived` |
+| Tags | `body_parts` (text[], default empty) |
+
+- **Archiving:** archived exercises can be restored from the Exercises page.
+- **Reset progression:** returns position and training max to the start, keeping history.
+- **Body-part tags:** `chest`, `back`, `shoulders`, `arms`, `legs`, `core`, `full_body` (`src/lib/bodyParts.ts`). Set in the exercise form and used by the Exercises screen filter (`?part=` query params, any-of match).
+
+### Exercise library
+
+**Summary:** `exercise_catalog` is the one global table, so it is the one exception to `userId` scoping.
+
+- **Columns:** name, category, suggested progression and sets/reps, and `body_parts` tags. No training max.
+- **Management:** admins edit it at `/admin/catalog`.
+- **Creating an exercise:** a user's own `exercises` row is created from an entry when they set it up.
+- **Tags:** same keys as `exercises.body_parts`; the starter set is tagged in `src/lib/catalog.ts`. An entry's tags pre-fill the form's checkboxes, and later library edits don't change existing exercises.
+
+### Design rules
 
 - **Nothing is deleted.** Users *archive* exercises (`archived = true`) so history stays intact.
 - **History is self-contained.** Workouts snapshot their own training max and position, so editing or re-typing an exercise never rewrites the past.
@@ -225,9 +280,29 @@ stateDiagram-v2
 | **Bodyweight** | Weightless straight sets or duration (`category = bodyweight`, `training_max = 0`, `increment = 0`) | Only the target grows (`duration_increment` doubles as reps or seconds added). Offered as the only two types for bodyweight in the form; the coach's `addExercise` creates weightless straight sets. |
 | **Legacy "just reps"** | `progression = reps`: no weights, TM, schedule or cycle tracking | The user decides when to move on. No new ones are created, but existing ones keep working and can be edited into the types above. |
 
-**Times per week (5/3/1, pyramid, reverse pyramid).** `sessions_per_week` (1-7, default 1) is how many times an exercise is done each week. Every session in a week uses the same rep scheme (e.g. both days are the 5s week); `advance()` only moves the session counter (`week_sessions_done`) until the last session of the week, then advances the week and resets the counter. The deload week follows the same rule, and the training max still rises only when the 3-week cycle finishes. Straight and timed sets are performance-driven and always use 1. `completeSession` includes the in-week count in its stale-submission check, so the second session of a week is never mistaken for a double submit, and workout drafts are keyed with the count (only when non-zero).
+### Times per week
 
-**Explaining the types to users.** One source of text, `src/lib/progressionInfo.ts` (what the sets look like, how it progresses, when to choose it, trade-off, plus verified links to Wendler's own site), feeds the FAQ and "which should I pick" guide on the **How to get started** page (`/get-started`, `ProgressionFaq`; the dashboard only shows a banner linking to it) and the click/tap info tooltip beside the "Progression type" select (`ProgressionTip`, used for the weighted and bodyweight forms). The page's bar diagrams (`GetStartedDiagrams`: `SetBars`, `CycleWave`) are generated from `weekScheme()`/`WEEK_SCHEMES`, so they follow the engine automatically. Keep the wording in sync with the table above when a type's rules change.
+Applies to 5/3/1, pyramid and reverse pyramid.
+
+- `sessions_per_week` (1-7, default 1) is how many times an exercise is done each week.
+- Every session in a week uses the same rep scheme (e.g. both days are the 5s week).
+- `advance()` only moves the session counter (`week_sessions_done`) until the last session of the week, then advances the week and resets the counter.
+- The deload week follows the same rule, and the training max still rises only when the 3-week cycle finishes.
+- Straight and timed sets are performance-driven and always use 1.
+- `completeSession` includes the in-week count in its stale-submission check, so the second session of a week is never mistaken for a double submit.
+- Workout drafts are keyed with the count (only when non-zero).
+
+### Explaining the types to users
+
+**Summary:** one source of text and diagrams generated from the engine.
+
+- `src/lib/progressionInfo.ts` holds, per type: what the sets look like, how it progresses, when to choose it, the trade-off, and verified links to Wendler's own site.
+- It feeds the FAQ and "which should I pick" guide on **How to get started** (`/get-started`, `ProgressionFaq`; the dashboard only shows a banner linking to it).
+- It also feeds the info tooltip beside the "Progression type" select (`ProgressionTip`, on the weighted and bodyweight forms).
+- The page's bar diagrams (`GetStartedDiagrams`: `SetBars`, `CycleWave`) are generated from `weekScheme()`/`WEEK_SCHEMES`, so they follow the engine automatically.
+- Keep the wording in sync with the table above when a type's rules change.
+
+### Helpers
 
 `isStraightLike()` groups straight sets and duration; `isWeightless()` identifies straight-like exercises with no weight. Format timed values with `fmtSeconds` / `fmtSetValue`.
 
@@ -262,11 +337,26 @@ sequenceDiagram
     A-->>U: redirect to calendar for that date (?saved=1 clears drafts)
 ```
 
-`/session/[templateId]` and `/workout/[id]` render `WorkoutForm` (one block per exercise, a "Doing it" checkbox, optional jokers). `completeSession` validates ownership and that the submitted week/cycle still matches (a **stale / double-submit guard**, not applied to legacy bodyweight), then writes everything in **one** `db.batch` so a workout and its progression change are atomic.
+`/session/[templateId]` and `/workout/[id]` render `WorkoutForm`: one block per exercise, a "Doing it" checkbox and optional jokers. On completion, `completeSession`:
 
-**Warm-up:** the saved warm-up attached to a template renders as a checkbox list (`warmup_<i>`) at the top of its workout form. They are plain form fields, so they ride in the autosaved draft (ticks survive a reload or device switch) and are ignored by `completeSession`: nothing about the warm-up is stored in history, and the items are not exercises.
+- validates ownership;
+- checks that the submitted week/cycle still matches (a **stale / double-submit guard**, not applied to legacy bodyweight);
+- writes everything in **one** `db.batch`, so a workout and its progression change are atomic.
 
-**Ad hoc exercises:** on a template workout (`/session/[templateId]`) the form offers the user's other active exercises ("Add an exercise to today's workout"). Added exercises are ordinary blocks (same stale guard and progression) and are sent as `extraId` fields. The draft key stays that of the template's own exercises, so adding one doesn't orphan the saved draft or timer; the added ids ride inside the draft as `__extra`. On Complete, if any added exercise is ticked, the form asks whether to add it to the template; "Add to template and complete" sends `addToTemplate=1` and `completeSession` appends the logged ones to the end of `template_exercises` in the same `db.batch` (skipping any already in the template).
+### Warm-up
+
+- The saved warm-up attached to a template renders as a checkbox list (`warmup_<i>`) at the top of its workout form.
+- The ticks are plain form fields, so they ride in the autosaved draft and survive a reload or device switch.
+- `completeSession` ignores them: nothing about the warm-up is stored in history, and the items are not exercises.
+
+### Ad hoc exercises
+
+**Summary:** a template workout can take extra exercises, and optionally add them to the template.
+
+- **Adding:** on `/session/[templateId]` the form offers the user's other active exercises ("Add an exercise to today's workout").
+- **Behavior:** added exercises are ordinary blocks (same stale guard and progression), sent as `extraId` fields.
+- **Drafts:** the draft key stays that of the template's own exercises, so adding one doesn't orphan the saved draft or timer. The added ids ride inside the draft as `__extra`.
+- **Updating the template:** on Complete, if any added exercise is ticked, the form asks whether to add it to the template. "Add to template and complete" sends `addToTemplate=1`, and `completeSession` appends the logged ones to the end of `template_exercises` in the same `db.batch` (skipping any already there).
 
 ---
 
@@ -283,14 +373,20 @@ flowchart LR
     Ag --> T4["addExercise<br/>(requires user approval)"]
 ```
 
-- **Endpoint:** `/coach` (client `CoachChat`, `useChat`) calls `POST /api/chat`, which uses `createAgentUIStreamResponse` with a per-request `ToolLoopAgent` (`src/ai/coach.ts`). Replies are rendered as markdown (`react-markdown` + `remark-gfm`, styled by the `.md` class in `globals.css`; raw HTML is not rendered, so model output can't inject markup); the user's own messages stay plain text.
+- **Endpoint:** `/coach` (client `CoachChat`, `useChat`) calls `POST /api/chat`, which uses `createAgentUIStreamResponse` with a per-request `ToolLoopAgent` (`src/ai/coach.ts`).
+- **Rendering replies:** markdown (`react-markdown` + `remark-gfm`, styled by the `.md` class in `globals.css`). Raw HTML is not rendered, so model output can't inject markup. The user's own messages stay plain text.
 - **Prompt:** `COACH_PROMPT` in `src/ai/prompt.ts`, **kept verbatim from the product requirements (typos included)**, followed by tool-usage notes.
 - **Deterministic math in code, not the LLM:** `calculateTrainingMax` and `projectProgression` call the same engine the app uses.
 - **Human in the loop:** `addExercise` requires approval (`toolApproval`); the UI shows an *Add it / Cancel* card.
 - **Free models only** (`src/ai/models.ts`). Avoid `reflection/beam` (price varies by provider); `npm run check:models` guards this. Free models have no data-retention guarantees, so sensitive data stays out of prompts.
 - **Reasoning-model caveat:** thinking tokens count against `maxOutputTokens`; a low cap yields an empty answer (`finishReason: "length"`). Keep the cap high and `reasoning: "low"`.
-- `src/ai/suggest.ts` asks the same models for the next harder variation of a bodyweight exercise (e.g. Pike HSPU → Elevated pike HSPU); used by the exercise form (suggested automatically when the name is entered, or via "Ask coach") and the exercise page. For every bodyweight type (straight sets, timed sets, legacy reps), `moveToNextProgression` archives the exercise, creates the next variation with the same type and targets, and swaps it into templates.
 - AI Gateway auth is automatic via the Vercel OIDC token; the team has a card on file, so the coach works.
+
+### Next-progression suggestions
+
+- `src/ai/suggest.ts` asks the same models for the next harder variation of a bodyweight exercise (e.g. Pike HSPU → Elevated pike HSPU).
+- Used by the exercise form (automatically when the name is entered, or via "Ask coach") and the exercise page.
+- For every bodyweight type (straight sets, timed sets, legacy reps), `moveToNextProgression` archives the exercise, creates the next variation with the same type and targets, and swaps it into templates.
 
 ---
 
@@ -313,9 +409,15 @@ flowchart LR
 - `DATABASE_URL` is set separately per Vercel environment, so preview deployments and local dev against the preview branch never touch production data.
 - Production receives a schema change **only** as part of creating/merging the PR from `preview` that requires it; the schema is applied before the code that uses it is deployed.
 - The preview branch can drift from production; it can be reset from production in the Neon console (this discards its data).
-- **Rollback:** promote the previous good Production deployment in Vercel (Instant Rollback, or the Vercel CLI rollback command); no rebuild is needed. Because schema changes are additive and applied before the code that uses them, older code keeps working against the newer schema (there are no down-migrations). A code rollback does not roll data back: restore from Neon (history window depends on the plan) if data is affected. Otherwise fix forward by reverting on `preview` and opening a new PR.
 - Operational steps (connection strings, the push procedure, approvals) live in [CLAUDE.md](CLAUDE.md).
 - A public one-page summary of all this is at `/overview` (no sign-in; static content condensed from README.md, design.md and CLAUDE.md; update it when they change).
+
+### Rollback
+
+- **Code:** promote the previous good Production deployment in Vercel (Instant Rollback, or the CLI rollback command); no rebuild is needed.
+- **Schema:** changes are additive and applied before the code that uses them, so older code keeps working against the newer schema. There are no down-migrations.
+- **Data:** a code rollback does not roll data back. If data is affected, restore from Neon (the history window depends on the plan).
+- **Otherwise:** fix forward by reverting on `preview` and opening a new PR.
 
 ---
 
@@ -324,23 +426,39 @@ flowchart LR
 Workouts happen on a phone in the gym, so the UI is phone-first.
 
 - **Inputs:** `.input` is 16px below `sm` (iOS zooms smaller fields); `.btn` / `.btn-ghost` / `.btn-icon` are 44px tall on phones; weight and rep fields set `inputMode`.
-- **Navigation:** `Nav` shows links from `md` up, with "Get started" first. The signed-in name/avatar at the right is a `UserMenu` dropdown (Profile, Sign out) on every screen size; there is no separate Profile tab or header Sign out button. The admin-only library link is a "Library" button on the Exercises page, not in the nav. Below that, `BottomNav` (fixed tab bar + "More" sheet) is used, with `pb-28` on `<main>` and `.safe-bottom` for the home indicator. The viewport uses `viewport-fit=cover`.
+- **Navigation:**
+  - From `md` up, `Nav` shows links, with "Get started" first.
+  - Below that, `BottomNav` (fixed tab bar + "More" sheet) is used, with `pb-28` on `<main>` and `.safe-bottom` for the home indicator. The viewport uses `viewport-fit=cover`.
+  - On every screen size the signed-in name/avatar is a `UserMenu` dropdown (Profile, Sign out); there is no separate Profile tab or header Sign out button.
+  - The admin-only library link is a "Library" button on the Exercises page, not in the nav.
 - **Workout form resilience:** `WorkoutForm` saves an unfinished workout to `localStorage` (`wf:` keys, 36 h expiry) with a Restore/Discard banner, shows an offline banner, and keeps entries on a failed save (it submits via `onSubmit` + `startTransition`, not `<form action>`, which would reset the fields). `ClearWorkoutDrafts` clears drafts after a save.
 - **Back links:** sub-screens of Templates and Exercises (new, edit, exercise detail, library) start with `<BackLink>` ("← Back to templates/exercises") so the browser back button is never needed.
 - **Templates:** reordering uses pointer-event dragging (works on touch) plus up/down buttons; native HTML5 drag and drop is not used.
 - **Calendar:** dots on phones and exercise chips from `sm`; wide tables have stacked-card versions for phones.
-- **Branding:** the app is called **Build**; its logo is a stack of Olympic bumper plates (green 10, yellow 15, blue 20, red 25; same width, each thicker than the one above, for progression) on a near-black tile, so the red plate stands out (orange stays the in-app accent). One definition in `src/lib/brand.ts` (name, description, colours, plate geometry) feeds the in-app `Logo`/`Brand` components, the manifest and metadata, the tab icon (`src/app/icon.tsx`, replacing `favicon.ico`) and the app icons.
-- **PWA:** `src/app/manifest.ts` and generated icons at `/pwa-icon/[size]?v=N` (180, 192, 512). The route is served `immutable` for a year, so `ICON_VERSION` in `src/lib/brand.ts` must be bumped whenever the logo changes, or iOS and the CDN keep the old image. There is **no service worker**, so no offline loading and no offline submit queue.
+
+### Branding and PWA
+
+- **Name and logo:** the app is called **Build**. The logo is a stack of Olympic bumper plates on a near-black tile:
+  - green 10, yellow 15, blue 20, red 25;
+  - same width, each thicker than the one above, for progression;
+  - the red plate stands out (orange stays the in-app accent).
+- **One definition:** `src/lib/brand.ts` (name, description, colours, plate geometry) feeds the in-app `Logo`/`Brand` components, the manifest and metadata, the tab icon (`src/app/icon.tsx`, replacing `favicon.ico`) and the app icons.
+- **PWA:** `src/app/manifest.ts` and generated icons at `/pwa-icon/[size]?v=N` (180, 192, 512).
+- **Icon caching:** the route is served `immutable` for a year, so bump `ICON_VERSION` in `src/lib/brand.ts` whenever the logo changes, or iOS and the CDN keep the old image.
+- **Offline:** there is **no service worker**, so no offline loading and no offline submit queue.
 
 ---
 
 ## Conventions
 
 - Every query is scoped by `userId`; server actions call `requireUser()` first.
-- Mutating server actions call `revalidatePath("/", "layout")` and then `redirect(...)`. (`revalidatePath` clears the client router cache; it is not ISR.)
+- Mutating server actions call `revalidatePath("/", "layout")` and then `redirect(...)`. (`revalidatePath` clears the client router cache.)
 - Calendar months and "today" use **UTC on the server**; the workout form defaults its date to the browser's local date.
 - Don't write AI SDK code from memory: check `node_modules/ai/docs/` (v7 differs from older versions, e.g. `isStepCount`, `toolApproval`, `createAgentUIStreamResponse({ uiMessages })`).
-- History is **bounded**: the Progress page loads every exercise's history in two queries (workouts, then the sets of the retained workouts) and keeps only the latest 50 workouts per exercise, showing the latest 10 rows with a "show more" link (`?all=<exerciseId>`); the chart covers the retained 50. Don't add per-exercise or unbounded history queries to pages.
+- History is **bounded**. Don't add per-exercise or unbounded history queries to pages. The Progress page:
+  - loads every exercise's history in two queries (workouts, then the sets of the retained workouts);
+  - keeps only the latest 50 workouts per exercise, and the chart covers those;
+  - shows the latest 10 rows with a "show more" link (`?all=<exerciseId>`).
 - Tailwind component classes (`.card`, `.btn`, `.btn-ghost`, `.input`, `.label`, `.th`, `.td`) live in `src/app/globals.css`.
 
 ---
@@ -350,7 +468,7 @@ Workouts happen on a phone in the gym, so the UI is phone-first.
 | # | Decision | Why |
 |---|---|---|
 | 1 | **Server components and server actions instead of a data API** | Pages read the database on the server and every write is a server action, so there is no REST/GraphQL layer for exercises, workouts or templates to build and secure. The few API routes that exist (coach chat, video search, thumbnails, sign-in) serve streaming and external services, not app data. The signed-in user is checked before any database call, and ownership checks live in one place. |
-| 2 | **No static caching or ISR for pages** (`cacheComponents` off) | Every page is per-user data; there is nothing shareable to cache. The exception is `/api/yt-thumb/<id>`, whose images are the same for everyone and are cached with an immutable one-year header (decision 14). |
+| 2 | **Partial prerendering of the shell** (`cacheComponents` on) | The static frame (the `AppShell` nav and skeleton, or the landing page's fixed content) is prerendered and served immediately, and everything user-specific streams behind `<Suspense>`. `/overview` has no per-user content and is fully static. The responses cached with an immutable one-year header are `/api/yt-thumb/<id>` (decision 14) and the generated app icons, `/pwa-icon/<size>?v=N`, which are the same for everyone. |
 | 3 | **Neon HTTP driver + `db.batch`** | Works well with serverless; atomic multi-statement writes without interactive transactions. |
 | 4 | **Pure progression engine** | One source of truth for the UI, server actions and the coach; trivially unit-testable. |
 | 5 | **Workouts snapshot TM, cycle and week** | History is stable even when an exercise is edited or changes progression type. |
@@ -364,4 +482,4 @@ Workouts happen on a phone in the gym, so the UI is phone-first.
 | 13 | **Phone-first UI with local drafts** | Workouts happen on a phone with unreliable signal; unfinished sessions survive reloads and failed saves. |
 | 14 | **YouTube videos are embedded, never stored; thumbnail first** | Only the video id and title are saved. The page shows a thumbnail served from our own `/api/yt-thumb/<id>` route with an immutable cache header (edge and browser cached, like a static asset), and the YouTube player (`youtube-nocookie.com`, about 1 MB of script per video) loads only when play is pressed. Search runs server-side so `YOUTUBE_API_KEY` stays secret; with no key, pasting a link still works. |
 | 15 | **Default exercises are a library, not copied rows** | Each user's exercise needs a training max, so a library entry only pre-fills the new-exercise form (progression, sets, reps; TM blank). Picking one in the template builder opens that form inline, so no half-configured exercises exist and library edits never need syncing. Admins are the emails in `ADMIN_EMAILS`, checked server-side in every library action and the page. |
-| 14 | **No service worker** | Keeps deploys simple; offline loading and submit queues are out of scope. |
+| 16 | **No service worker** | Keeps deploys simple; offline loading and submit queues are out of scope. |

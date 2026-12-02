@@ -38,15 +38,18 @@ function ContentSkeleton({ wide }: { wide: boolean }) {
 }
 
 /**
- * Only the session cookie is read before streaming starts, so the frame (nav, page skeleton) reaches the
- * browser immediately. The user row and the page's own queries stream into their Suspense boundaries.
- * A missing user row still redirects to "/" (Next handles a redirect thrown after streaming began).
+ * With Cache Components, anything outside a Suspense boundary is prerendered into the static shell, and reading the
+ * session cookie is request-time data. So the cookie read lives in `ShellBody`, behind the outer boundary: the
+ * fallback (nav without the user's name, plus the page skeleton) is the static shell served immediately, and
+ * `ShellBody` streams in once the session is read. Inside it, the user row and the page's own queries stream into
+ * their own boundaries. A missing user row still redirects to "/" (Next handles a redirect thrown after streaming began).
+ * Pages must read `params` / `searchParams` inside the render function, never before `<AppShell>`.
  */
-export async function AppShell({
+async function ShellBody({
   children,
-  wide = false,
+  wide,
 }: {
-  wide?: boolean;
+  wide: boolean;
   children: (ctx: ShellContext) => React.ReactNode | Promise<React.ReactNode>;
 }) {
   const userId = await requireUserId();
@@ -66,5 +69,26 @@ export async function AppShell({
         <Content content={content} wide={wide} />
       </Suspense>
     </>
+  );
+}
+
+export function AppShell({
+  children,
+  wide = false,
+}: {
+  wide?: boolean;
+  children: (ctx: ShellContext) => React.ReactNode | Promise<React.ReactNode>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <>
+          <Nav />
+          <ContentSkeleton wide={wide} />
+        </>
+      }
+    >
+      <ShellBody wide={wide}>{children}</ShellBody>
+    </Suspense>
   );
 }

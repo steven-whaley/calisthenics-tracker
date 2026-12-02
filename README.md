@@ -20,7 +20,7 @@ A multi-user workout tracker built around Jim Wendler's **5/3/1**, with pyramid,
   - **Bodyweight exercises**: weightless straight sets (reps) or timed sets (seconds), with an optional amount added to the target after each successful week.
 - **Times per week** (5/3/1, pyramid, reverse pyramid): do an exercise 1-7 times a week and repeat that week's rep scheme every time before moving on to the next week.
 - **Multiple 3-week cycles before a deload** (configurable per exercise). TM increases after each cycle; a deload follows the last cycle; then a new block starts.
-- **Body-part tags** on exercises (chest, back, shoulders, arms, legs, core, full body; pick any number in the exercise form) and a filter on the Exercises screen: tap tags to show exercises that have any of them.
+- **Body-part tags** on exercises (chest, back, shoulders, arms, legs, core, full body; pick any number in the exercise form) and a filter on the Exercises screen: tap tags to show exercises that have any of them. Library exercises carry tags too (admins edit them at `/admin/catalog`); they pre-fill the tags of an exercise set up from the library.
 - **Templates** (workout days) with drag-to-reorder, **archive and restore** (archived templates leave the dashboard and can't be started), and a **workout timer** with per-set rest timing. **Saved warm-ups** (managed at `/templates/warmups`, one checklist item per line) can be attached to any number of templates from a dropdown and appear as a tick-off checklist at the top of the workout; they are not tracked. During a template workout you can **add an exercise on the fly**, and on completing it choose whether to add it to the template.
 - **Target vs. actual** logging per set, a calendar of past workouts, and a progress table with an est. 1RM chart.
 - **Joker sets** (per-exercise toggle): suggested in 5% steps above the top set, logged separately.
@@ -85,8 +85,8 @@ flowchart LR
 | Decision | Why |
 |---|---|
 | Server components and server actions instead of a data API | Pages read the database on the server and every write is a server action, so there is no REST/GraphQL layer for exercises, workouts or templates to build and secure. The few API routes that exist (coach chat, video search, thumbnails, sign-in) serve streaming and external services, not app data. The signed-in user is checked in one place before any database call. |
-| No static caching or ISR for pages | Every page is per-user data, so there is nothing shareable to cache. The one exception is YouTube thumbnails, which are identical for everyone and are cached at the CDN and browser (see the video decision below). |
-| Suspense streaming in `AppShell` | Pages can't be cached, so the shell streams: the nav and a skeleton are sent after only the session-cookie read, and the user lookup and page queries stream in through `<Suspense>` boundaries. |
+| What is cached | The static page shells (including the `AppShell` frame), the fully static `/overview` page, and two immutable responses: YouTube thumbnails and the app icons. |
+| Cache Components + Suspense | Enabled app-wide in `next.config.ts`. Signed-in pages are partially prerendered: the `AppShell` frame (nav and a skeleton) is served immediately, and the session read, user lookup and page queries stream in through `<Suspense>` boundaries. The landing page works the same way with its own boundaries, `/overview` is fully static, and API routes are dynamic. |
 | Neon HTTP driver with `db.batch` | Serverless friendly; atomic multi-statement writes without interactive transactions. |
 | One pure progression engine | A single source of truth for UI, writes and coach; easy to test. |
 | Workouts snapshot TM, cycle and week | History stays correct when an exercise is edited or changes progression type. |

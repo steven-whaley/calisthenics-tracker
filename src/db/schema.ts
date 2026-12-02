@@ -75,6 +75,8 @@ export const exerciseCatalog = pgTable(
     setCount: integer("set_count"),
     repTarget: integer("rep_target"),
     durationIncrement: integer("duration_increment"),
+    /** Body-part tags (keys from lib/bodyParts.ts), copied to a user's exercise when they set it up from the library. */
+    bodyParts: text("body_parts").array().notNull().default(sql`'{}'::text[]`),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("exercise_catalog_name_idx").on(sql`lower(${t.name})`)],

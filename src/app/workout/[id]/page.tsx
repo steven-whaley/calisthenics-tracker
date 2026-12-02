@@ -6,11 +6,11 @@ import { getExercise, getWorkoutDraft } from "@/lib/data";
 import { draftKeyFor } from "@/lib/draftKey";
 import { toSessionExercise } from "@/lib/session";
 
-export default async function WorkoutPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default function WorkoutPage({ params }: { params: Promise<{ id: string }> }) {
   return (
     <AppShell>
       {async ({ userId, user: userP }) => {
+        const { id } = await params;
         const [user, ex] = await Promise.all([userP, getExercise(userId, id)]);
         if (!ex || ex.archived) notFound();
         const sessionExercises = [toSessionExercise(ex, user.rounding, user.unit)];

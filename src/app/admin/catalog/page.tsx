@@ -7,6 +7,7 @@ import { isAdminEmail } from "@/lib/admin";
 import { FORM_PROGRESSION_TYPES, PROGRESSION_LABELS } from "@/lib/531";
 import type { CatalogItem } from "@/lib/catalog";
 import { listCatalog, listCatalogVideos } from "@/lib/data";
+import { BodyPartPicker } from "@/components/BodyPartPicker";
 import { VideoPicker } from "@/components/VideoPicker";
 import { removeCatalogVideo } from "@/lib/actions";
 import { toCatalogItem } from "@/lib/catalog";
@@ -47,15 +48,18 @@ function Fields({ item }: { item?: CatalogItem }) {
         <label className="label">Added / wk</label>
         <input name="durationIncrement" type="number" inputMode="numeric" min="0" max="600" defaultValue={item?.durationIncrement ?? ""} className="input" />
       </div>
+      <div className="col-span-2 sm:col-span-6">
+        <BodyPartPicker selected={item?.bodyParts ?? []} />
+      </div>
     </div>
   );
 }
 
-export default async function CatalogAdmin({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
-  const sp = await searchParams;
+export default function CatalogAdmin({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
   return (
     <AppShell>
       {async ({ user: userP }) => {
+        const sp = await searchParams;
         const [user, rows, videos] = await Promise.all([userP, listCatalog(), listCatalogVideos()]);
         if (!isAdminEmail(user.email)) notFound();
         const items = rows.map(toCatalogItem);
@@ -65,7 +69,7 @@ export default async function CatalogAdmin({ searchParams }: { searchParams: Pro
             <h1 className="text-2xl font-bold">Exercise library</h1>
             <p className="text-sm opacity-70">
               Default exercises offered to every user. Each has a suggested progression and sets/reps (users can change them) but no
-              training max: users enter that when they add the exercise. Videos added here are copied to a user\u2019s exercise when they set it up from the library (users who already have the exercise are not changed). Sets and reps apply to straight and timed sets; the last field is
+              training max: users enter that when they add the exercise. Body-part tags set here are copied to a user&apos;s exercise too (and can be changed there). Videos added here are copied to a user&apos;s exercise when they set it up from the library (users who already have the exercise are not changed). Sets and reps apply to straight and timed sets; the last field is
               reps or seconds added per successful week for bodyweight exercises.
             </p>
             {sp.saved && <p className="text-sm text-green-600">Saved.</p>}

@@ -2,11 +2,11 @@ import { AppShell } from "@/components/AppShell";
 import Link from "next/link";
 import { updateProfile } from "@/lib/actions";
 
-export default async function Settings({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
-  const { saved } = await searchParams;
+export default function Settings({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
   return (
     <AppShell>
       {async ({ user: userP }) => {
+        const { saved } = await searchParams;
         const user = await userP;
         return (
         <>

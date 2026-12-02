@@ -830,6 +830,7 @@ export async function saveCatalogItem(id: string | null, formData: FormData) {
     setCount: straightLike ? (d.setCount ?? null) : null,
     repTarget: straightLike ? (d.repTarget ?? null) : null,
     durationIncrement: d.category === "bodyweight" && straightLike ? (d.durationIncrement ?? null) : null,
+    bodyParts: parseBodyParts(formData.getAll("bodyPart")),
   };
   try {
     if (id) await db.update(exerciseCatalog).set(values).where(eq(exerciseCatalog.id, id));

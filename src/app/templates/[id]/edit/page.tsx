@@ -6,11 +6,11 @@ import { saveTemplate } from "@/lib/actions";
 import { getTemplate, listAvailableCatalog, listExercises, listWarmups } from "@/lib/data";
 import { toPickable } from "@/lib/pickable";
 
-export default async function EditTemplate({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default function EditTemplate({ params }: { params: Promise<{ id: string }> }) {
   return (
     <AppShell>
       {async ({ userId, user: userP }) => {
+        const { id } = await params;
         const [user, t, exs, catalog, ws] = await Promise.all([userP, getTemplate(userId, id), listExercises(userId), listAvailableCatalog(userId), listWarmups(userId)]);
         if (!t) notFound();
         return (
