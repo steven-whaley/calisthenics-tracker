@@ -25,7 +25,7 @@ const FEATURES: Item[] = [
   { icon: "📚", title: "Exercise library", text: "Default exercises every user can start from, with suggested progression and sets/reps. Managed by admins, including videos." },
   { icon: "▶️", title: "How-to videos", text: "Search YouTube or paste a link; click-to-play player with a cached thumbnail." },
   { icon: "♻️", title: "Reset, archive, restore", text: "Progression can be reset; exercises are archived (never deleted) after a confirmation and can be restored." },
-  { icon: "🤖", title: "AI coach", text: "Estimates a training max, projects a progression and adds exercises after the user approves." },
+  { icon: "🤖", title: "AI coach", text: "Goal-based advice on programs and progressions with cited sources; estimates a training max and adds exercises after the user approves." },
   { icon: "📱", title: "Phone-first", text: "Installable, large touch targets, and unfinished workouts saved locally so they survive reloads and failed saves." },
   { icon: "👤", title: "Profiles", text: "Google sign-in, per-user data isolation, lb/kg units and weight rounding." },
 ];
