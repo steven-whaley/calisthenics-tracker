@@ -143,6 +143,7 @@ export function ExerciseForm({
           <option value="lower">Lower body (+{unit === "kg" ? "5" : "10"} per cycle suggested)</option>
           <option value="other">Other</option>
           <option value="bodyweight">Bodyweight only (no weights)</option>
+          <option value="weighted_bodyweight">Weighted bodyweight (added weight)</option>
         </select>
       </div>
 

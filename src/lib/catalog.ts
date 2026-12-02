@@ -4,7 +4,7 @@ import type { CatalogExercise } from "@/db/schema";
 export type CatalogItem = {
   id: string;
   name: string;
-  category: "upper" | "lower" | "other" | "bodyweight";
+  category: "upper" | "lower" | "other" | "bodyweight" | "weighted_bodyweight";
   progression: "531" | "pyramid" | "reverse_pyramid" | "straight_sets" | "duration";
   setCount: number | null;
   repTarget: number | null;

@@ -30,7 +30,7 @@ const optDurationInc = z.preprocess(blankToUndefined, z.coerce.number().int().mi
 const weightedSchema = z
   .object({
     name: z.string().trim().min(1).max(60),
-    category: z.enum(["upper", "lower", "other"]),
+    category: z.enum(["upper", "lower", "other", "weighted_bodyweight"]),
     progression: z.enum(FORM_PROGRESSION_TYPES).default("531"),
     setCount: optSetCount,
     repTarget: optRepTarget,

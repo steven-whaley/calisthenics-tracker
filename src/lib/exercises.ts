@@ -11,7 +11,7 @@ export class UserFacingError extends Error {}
 
 export type NewExerciseInput = {
   name: string;
-  category: "upper" | "lower" | "other" | "bodyweight";
+  category: "upper" | "lower" | "other" | "bodyweight" | "weighted_bodyweight";
   /** Not used for bodyweight-only exercises. */
   trainingMax?: number;
   nextProgression?: string | null;
