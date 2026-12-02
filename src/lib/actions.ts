@@ -805,7 +805,7 @@ async function requireAdmin() {
 const catalogSchema = z
   .object({
     name: z.string().trim().min(1).max(60),
-    category: z.enum(["upper", "lower", "other", "bodyweight"]),
+    category: z.enum(["upper", "lower", "other", "bodyweight", "weighted_bodyweight"]),
     progression: z.enum(FORM_PROGRESSION_TYPES),
     setCount: optSetCount,
     repTarget: optRepTarget,
