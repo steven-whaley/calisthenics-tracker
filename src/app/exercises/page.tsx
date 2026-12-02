@@ -7,16 +7,16 @@ import { isAdminEmail } from "@/lib/admin";
 import { BODY_PARTS, BODY_PART_LABELS, matchesBodyParts, parseBodyParts, type BodyPart } from "@/lib/bodyParts";
 import { fmt, fmtSeconds } from "@/lib/format";
 
-export default async function Exercises({ searchParams }: { searchParams: Promise<{ part?: string | string[] }> }) {
-  const filter = parseBodyParts((await searchParams).part);
-  // Link that toggles one tag in the filter (tags combine: an exercise shows if it has any selected tag).
-  const toggle = (p: BodyPart) => {
-    const next = filter.includes(p) ? filter.filter((x) => x !== p) : [...filter, p];
-    return next.length ? `/exercises?${next.map((x) => `part=${x}`).join("&")}` : "/exercises";
-  };
+export default function Exercises({ searchParams }: { searchParams: Promise<{ part?: string | string[] }> }) {
   return (
     <AppShell>
       {async ({ userId, user: userP }) => {
+        const filter = parseBodyParts((await searchParams).part);
+        // Link that toggles one tag in the filter (tags combine: an exercise shows if it has any selected tag).
+        const toggle = (p: BodyPart) => {
+          const next = filter.includes(p) ? filter.filter((x) => x !== p) : [...filter, p];
+          return next.length ? `/exercises?${next.map((x) => `part=${x}`).join("&")}` : "/exercises";
+        };
         const [user, all] = await Promise.all([userP, listExercises(userId, true)]);
         const active = all.filter((e) => !e.archived);
         const exs = active.filter((e) => matchesBodyParts(e.bodyParts, filter));

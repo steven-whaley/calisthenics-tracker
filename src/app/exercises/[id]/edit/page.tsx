@@ -5,11 +5,11 @@ import { ExerciseForm } from "@/components/ExerciseForm";
 import { updateExercise } from "@/lib/actions";
 import { getExercise } from "@/lib/data";
 
-export default async function EditExercise({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default function EditExercise({ params }: { params: Promise<{ id: string }> }) {
   return (
     <AppShell>
       {async ({ userId, user: userP }) => {
+        const { id } = await params;
         const [user, ex] = await Promise.all([userP, getExercise(userId, id)]);
         if (!ex || ex.archived) notFound();
         return (

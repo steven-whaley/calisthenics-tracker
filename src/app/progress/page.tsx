@@ -15,11 +15,11 @@ function result(target: { w: number; r: number }, actual: { w: number | null; r:
 const DEFAULT_ROWS = 10;
 const MAX_ROWS = 50;
 
-export default async function Progress({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
-  const { all } = await searchParams;
+export default function Progress({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
   return (
     <AppShell>
       {async ({ userId, user: userP }) => {
+        const { all } = await searchParams;
         // One round of queries for every exercise, instead of two per exercise.
         const [user, exs, histories] = await Promise.all([userP, listExercises(userId, true), getProgressHistories(userId, MAX_ROWS)]);
         const active = exs

@@ -55,11 +55,11 @@ function Fields({ item }: { item?: CatalogItem }) {
   );
 }
 
-export default async function CatalogAdmin({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
-  const sp = await searchParams;
+export default function CatalogAdmin({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
   return (
     <AppShell>
       {async ({ user: userP }) => {
+        const sp = await searchParams;
         const [user, rows, videos] = await Promise.all([userP, listCatalog(), listCatalogVideos()]);
         if (!isAdminEmail(user.email)) notFound();
         const items = rows.map(toCatalogItem);

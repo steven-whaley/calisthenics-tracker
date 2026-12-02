@@ -6,11 +6,11 @@ import { createExercise } from "@/lib/actions";
 import { PROGRESSION_LABELS } from "@/lib/531";
 import { getCatalogItem, listAvailableCatalog } from "@/lib/data";
 
-export default async function NewExercise({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
-  const { from } = await searchParams;
+export default function NewExercise({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
   return (
     <AppShell>
       {async ({ userId, user: userP }) => {
+        const { from } = await searchParams;
         const [user, prefill, library] = await Promise.all([
           userP,
           from ? getCatalogItem(from) : Promise.resolve(null),

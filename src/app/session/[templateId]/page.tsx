@@ -6,11 +6,11 @@ import { getTemplate, getWorkoutDraft, listExercises } from "@/lib/data";
 import { draftKeyFor } from "@/lib/draftKey";
 import { toSessionExercise } from "@/lib/session";
 
-export default async function SessionPage({ params }: { params: Promise<{ templateId: string }> }) {
-  const { templateId } = await params;
+export default function SessionPage({ params }: { params: Promise<{ templateId: string }> }) {
   return (
     <AppShell>
       {async ({ userId, user: userP }) => {
+        const { templateId } = await params;
         const [user, t, allExercises] = await Promise.all([userP, getTemplate(userId, templateId), listExercises(userId)]);
         if (!t || t.archived) notFound();
         // Exercises the user can add on the fly (not already in this workout).

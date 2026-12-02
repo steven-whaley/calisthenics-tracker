@@ -14,15 +14,15 @@ function shiftMonth(y: number, m: number, delta: number) {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`;
 }
 
-export default async function CalendarPage({
+export default function CalendarPage({
   searchParams,
 }: {
   searchParams: Promise<{ month?: string; date?: string; saved?: string }>;
 }) {
-  const sp = await searchParams;
   return (
     <AppShell>
       {async ({ userId, user: userP }) => {
+        const sp = await searchParams;
         // A workout was just saved: forget any unfinished-workout drafts on this device.
         const justSaved = sp.saved === "1";
         const now = new Date();

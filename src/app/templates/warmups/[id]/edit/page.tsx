@@ -6,11 +6,11 @@ import { saveWarmup } from "@/lib/actions";
 import { getWarmup } from "@/lib/data";
 import { parseWarmup } from "@/lib/warmup";
 
-export default async function EditWarmup({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default function EditWarmup({ params }: { params: Promise<{ id: string }> }) {
   return (
     <AppShell>
       {async ({ userId }) => {
+        const { id } = await params;
         const w = await getWarmup(userId, id);
         if (!w) notFound();
         return (

@@ -55,18 +55,18 @@ function NextProgression({ ex, coach }: { ex: { id: string; nextProgression: str
   );
 }
 
-export default async function ExercisePage({
+export default function ExercisePage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ coach?: string; moved?: string; saved?: string; reset?: string }>;
 }) {
-  const { id } = await params;
-  const sp = await searchParams;
   return (
     <AppShell>
       {async ({ userId, user: userP }) => {
+        const { id } = await params;
+        const sp = await searchParams;
         const [user, ex, videos] = await Promise.all([userP, getExercise(userId, id), listVideos(userId, id)]);
         if (!ex || ex.archived) notFound();
 
