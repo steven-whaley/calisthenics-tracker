@@ -93,6 +93,7 @@ src/
 ├── lib/
 │   ├── 531.ts                 PURE progression engine (schemes, advance, projection, jokers, straight-set rule)
 │   ├── 531.test.ts            engine tests (vitest)
+│   ├── progressionLadders.ts  hard-coded calisthenics progressions (no model call needed)
 │   ├── data.ts                read queries, all scoped by userId; requireUser()
 │   ├── actions.ts             "use server" actions (exercise/template/profile CRUD, completeSession, coach helpers)
 │   ├── exercises.ts           insertExercise(): shared by the form-adjacent code and the coach tool
@@ -384,7 +385,9 @@ flowchart LR
 
 ### Next-progression suggestions
 
-- `src/ai/suggest.ts` asks the same models for the next harder variation of a bodyweight exercise (e.g. Pike HSPU → Elevated pike HSPU).
+- `src/ai/suggest.ts` returns the next harder variation of a bodyweight exercise (e.g. Pike HSPU → Elevated pike HSPU).
+- **Hard-coded ladders first** (`src/lib/progressionLadders.ts`): HSPU, planche, front lever, pistol squat and muscle-up. A name on a ladder needs no model call; the last step has no suggestion. Only exact steps and listed spellings match.
+- **Model fallback:** any other name is sent to the same models as the coach.
 - Used by the exercise form (automatically when the name is entered, or via "Ask coach") and the exercise page.
 - For every bodyweight type (straight sets, timed sets, legacy reps), `moveToNextProgression` archives the exercise, creates the next variation with the same type and targets, and swaps it into templates.
 

@@ -16,7 +16,7 @@ Next.js 16 (App Router, React 19, Tailwind 4) · Neon Postgres via Drizzle (HTTP
 ```bash
 nvm use                 # Node 26
 npm run dev
-npm test                # vitest: progression engine + suggestion parser
+npm test                # vitest: progression engine, ladders, suggestion parser and helpers
 npm run lint
 npx tsc --noEmit
 npm run build

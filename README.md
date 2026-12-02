@@ -125,7 +125,7 @@ Let the coach propose, and optionally create, templates from stated goals, days 
 ### 3. Speed up the coach's next-progression suggestion
 The suggestion is slow because it waits for a reasoning model on the free tier (up to a 45 s timeout and a 4,000-token output budget, since thinking tokens count against it) inside the request that renders the page. Options, roughly in order of effort:
 1. **Cache by name.** Store the answer (per normalised exercise name, shared across users) so each exercise is only ever asked once. Most bodyweight progressions repeat across users.
-2. **Seed common answers.** Add a suggested next progression to the exercise library for the common movements, so no model call is needed for them. The model is only the fallback for custom names.
+2. **Seed more common answers.** HSPU, planche, front lever, pistol squat and muscle-up progressions are already hard-coded (`src/lib/progressionLadders.ts`) and need no model call. Add more ladders, or a suggested next progression on library entries.
 3. **Cheaper call.** Turn reasoning off, shorten the prompt and cap the output at a few dozen tokens, since the reply is one exercise name. Check the free model catalog for a faster non-reasoning model (`npm run check:models` keeps it zero-priced).
 4. **Do it off the critical path.** Return the page immediately and fill the suggestion in afterwards (a server action started after the redirect, or a small client fetch with a loading state), so the user never waits on the model.
 5. **Race the models.** Start the fallback model after a short delay instead of waiting for the first to fail.
