@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_SESSIONS_PER_WEEK, advance, usesSessionsPerWeek, effectiveRounding, evaluateStraightSets, isStraightLike, isWeightless, jokerSet, mainSets, projectBlock, roundWeight, type ProgressionState } from "./531";
+import { MAX_SESSIONS_PER_WEEK, advance, usesSessionsPerWeek, effectiveRounding, evaluateStraightSets, isStraightLike, isWeightless, jokerSet, mainSets, projectBlock, roundWeight, defaultIncrement, type ProgressionState } from "./531";
 
 const base: ProgressionState = {
   trainingMax: 100,
@@ -11,6 +11,11 @@ const base: ProgressionState = {
 };
 
 describe("531", () => {
+  it("defaults increments by category", () => {
+    expect(defaultIncrement("bodyweight", "lb")).toBe(0);
+    expect(defaultIncrement("weighted_bodyweight", "lb")).toBe(5);
+    expect(defaultIncrement("weighted_bodyweight", "kg")).toBe(2.5);
+  });
   it("rounds weights", () => {
     expect(roundWeight(86.3, 5)).toBe(85);
     expect(roundWeight(86.1, 2.5)).toBe(85);

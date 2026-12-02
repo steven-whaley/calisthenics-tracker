@@ -30,7 +30,7 @@ export const exercises = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
-    category: text("category", { enum: ["upper", "lower", "other", "bodyweight"] }).notNull().default("upper"),
+    category: text("category", { enum: ["upper", "lower", "other", "bodyweight", "weighted_bodyweight"] }).notNull().default("upper"),
     startingTm: real("starting_tm").notNull(),
     trainingMax: real("training_max").notNull(),
     increment: real("increment").notNull(),
@@ -69,7 +69,7 @@ export const exerciseCatalog = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull(),
-    category: text("category", { enum: ["upper", "lower", "other", "bodyweight"] }).notNull().default("upper"),
+    category: text("category", { enum: ["upper", "lower", "other", "bodyweight", "weighted_bodyweight"] }).notNull().default("upper"),
     progression: text("progression", { enum: ["531", "pyramid", "reverse_pyramid", "straight_sets", "duration"] }).notNull().default("531"),
     // Suggested sets x reps (reps = seconds for duration); placeholders the user can change.
     setCount: integer("set_count"),

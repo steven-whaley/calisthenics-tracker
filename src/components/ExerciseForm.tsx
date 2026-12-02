@@ -48,6 +48,7 @@ export function ExerciseForm({
   // Starting values: the exercise being edited, or the library suggestion for a new one.
   const seed = exercise ?? prefill ?? undefined;
   const [category, setCategory] = useState<ExerciseCategory>((seed?.category as ExerciseCategory) ?? "upper");
+  // "bodyweight" is the weightless-only type. "weighted_bodyweight" is treated like a weighted lift.
   const bodyweight = category === "bodyweight";
   const [progression, setProgression] = useState<ProgressionType>(
     seed && seed.progression !== "reps" ? (seed.progression as ProgressionType) : "531",
@@ -136,13 +137,23 @@ export function ExerciseForm({
           id="category"
           name="category"
           value={category}
-          onChange={(e) => setCategory(e.target.value as ExerciseCategory)}
+          onChange={(e) => {
+            const next = e.target.value as ExerciseCategory;
+            setCategory(next);
+            // If switching between bodyweight-only and weighted types, reset the progression UI state.
+            if (next === "bodyweight") {
+              setBwType("straight_sets");
+            } else {
+              setProgression(seed && seed.progression !== "reps" ? (seed.progression as ProgressionType) : "531");
+            }
+          }}
           className="input"
         >
           <option value="upper">Upper body (+{unit === "kg" ? "2.5" : "5"} per cycle suggested)</option>
           <option value="lower">Lower body (+{unit === "kg" ? "5" : "10"} per cycle suggested)</option>
           <option value="other">Other</option>
           <option value="bodyweight">Bodyweight only (no weights)</option>
+          <option value="weighted_bodyweight">Weighted bodyweight (added weight)</option>
         </select>
       </div>
 

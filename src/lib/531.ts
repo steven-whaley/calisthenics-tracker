@@ -49,7 +49,7 @@ export const FORM_PROGRESSION_TYPES = [...WEIGHTED_PROGRESSION_TYPES, "duration"
 export const BODYWEIGHT_PROGRESSION_TYPES = ["straight_sets", "duration"] as const;
 export const PROGRESSION_TYPES = [...WEIGHTED_PROGRESSION_TYPES, "reps"] as const;
 
-export type ExerciseCategory = "upper" | "lower" | "other" | "bodyweight";
+export type ExerciseCategory = "upper" | "lower" | "other" | "bodyweight" | "weighted_bodyweight";
 
 export const PROGRESSION_LABELS: Record<ProgressionType, string> = {
   "531": "5/3/1 style",
@@ -313,6 +313,7 @@ export function estimate1RM(weight: number, reps: number): number {
 
 export function defaultIncrement(category: string, unit: "lb" | "kg"): number {
   if (category === "bodyweight") return 0;
+  // Weighted bodyweight (e.g. weighted pull-ups/dips) behaves like an upper-body lift by default.
   const lower = category === "lower";
   if (unit === "kg") return lower ? 5 : 2.5;
   return lower ? 10 : 5;
