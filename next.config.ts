@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Partially prerender every page's static frame (the AppShell skeleton); page data stays per-user and uncached.
+  // Partially prerender every page's static frame (the AppShell skeleton).
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

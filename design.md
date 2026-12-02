@@ -14,7 +14,7 @@
 | | |
 |---|---|
 | **Users** | Many; each user's data is fully isolated. Sign-in is Google only. |
-| **Rendering** | Cache Components is on. App pages are partially prerendered: a static frame is built ahead of time and everything per-user is rendered on request and streamed in. `/overview` is fully static, and API routes are dynamic. No page data is cached (see [decision 2](#key-decisions)). |
+| **Rendering** | Cache Components is on. App pages are partially prerendered: a static frame is built ahead of time and everything per-user is rendered on request and streamed in. `/overview` is fully static, and API routes are dynamic. What is cached is listed in [decision 2](#key-decisions). |
 | **Backend** | None separate: Next.js server components and server actions run on Vercel and talk to Postgres. |
 | **Primary device** | Phones, used mid-workout (see [Mobile](#mobile)). |
 
@@ -73,7 +73,7 @@ flowchart TB
 
 | Layer | Choice | Notes |
 |---|---|---|
-| Framework | **Next.js 16** (App Router, React 19, Tailwind 4) | This Next.js differs from older versions: read `node_modules/next/dist/docs/` before using unfamiliar APIs. `params` and `searchParams` are Promises. `cacheComponents` is **on** (partial prerendering of the `AppShell` frame); page data stays per-user and uncached. |
+| Framework | **Next.js 16** (App Router, React 19, Tailwind 4) | This Next.js differs from older versions: read `node_modules/next/dist/docs/` before using unfamiliar APIs. `params` and `searchParams` are Promises. `cacheComponents` is **on** (partial prerendering of the `AppShell` frame). |
 | Database | **Neon Postgres** via **Drizzle ORM** + `@neondatabase/serverless` | HTTP driver, so there are **no interactive transactions**; use `db.batch([...])` for atomic multi-statement writes. |
 | Auth | **Auth.js v5** (`next-auth@beta`), Google only, JWT sessions | `src/auth.ts` upserts a `users` row on first sign-in and stores our own `users.id` in the token. Requires a verified Google email. |
 | AI | **Vercel AI SDK 7** (`ai`, `@ai-sdk/react`) through **Vercel AI Gateway** | Plain `provider/model` strings. Only zero-priced models are used. |
@@ -337,7 +337,7 @@ Workouts happen on a phone in the gym, so the UI is phone-first.
 ## Conventions
 
 - Every query is scoped by `userId`; server actions call `requireUser()` first.
-- Mutating server actions call `revalidatePath("/", "layout")` and then `redirect(...)`. (`revalidatePath` clears the client router cache; it is not ISR.)
+- Mutating server actions call `revalidatePath("/", "layout")` and then `redirect(...)`. (`revalidatePath` clears the client router cache.)
 - Calendar months and "today" use **UTC on the server**; the workout form defaults its date to the browser's local date.
 - Don't write AI SDK code from memory: check `node_modules/ai/docs/` (v7 differs from older versions, e.g. `isStepCount`, `toolApproval`, `createAgentUIStreamResponse({ uiMessages })`).
 - History is **bounded**: the Progress page loads every exercise's history in two queries (workouts, then the sets of the retained workouts) and keeps only the latest 50 workouts per exercise, showing the latest 10 rows with a "show more" link (`?all=<exerciseId>`); the chart covers the retained 50. Don't add per-exercise or unbounded history queries to pages.
@@ -350,7 +350,7 @@ Workouts happen on a phone in the gym, so the UI is phone-first.
 | # | Decision | Why |
 |---|---|---|
 | 1 | **Server components and server actions instead of a data API** | Pages read the database on the server and every write is a server action, so there is no REST/GraphQL layer for exercises, workouts or templates to build and secure. The few API routes that exist (coach chat, video search, thumbnails, sign-in) serve streaming and external services, not app data. The signed-in user is checked before any database call, and ownership checks live in one place. |
-| 2 | **Partial prerendering of the shell, but no cached page data** (`cacheComponents` on) | Every page behind sign-in is per-user data, so there is nothing shareable to cache: only the static frame (the `AppShell` nav and skeleton, or the landing page's fixed content) is prerendered, and everything user-specific streams behind `<Suspense>`. There is no `'use cache'` or ISR anywhere. `/overview` has no per-user content and is fully static. The responses cached with an immutable one-year header are `/api/yt-thumb/<id>` (decision 14) and the generated app icons, `/pwa-icon/<size>?v=N`, which are the same for everyone. |
+| 2 | **Partial prerendering of the shell** (`cacheComponents` on) | The static frame (the `AppShell` nav and skeleton, or the landing page's fixed content) is prerendered and served immediately, and everything user-specific streams behind `<Suspense>`. `/overview` has no per-user content and is fully static. The responses cached with an immutable one-year header are `/api/yt-thumb/<id>` (decision 14) and the generated app icons, `/pwa-icon/<size>?v=N`, which are the same for everyone. |
 | 3 | **Neon HTTP driver + `db.batch`** | Works well with serverless; atomic multi-statement writes without interactive transactions. |
 | 4 | **Pure progression engine** | One source of truth for the UI, server actions and the coach; trivially unit-testable. |
 | 5 | **Workouts snapshot TM, cycle and week** | History is stable even when an exercise is edited or changes progression type. |

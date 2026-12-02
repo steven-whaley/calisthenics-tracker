@@ -85,7 +85,7 @@ flowchart LR
 | Decision | Why |
 |---|---|
 | Server components and server actions instead of a data API | Pages read the database on the server and every write is a server action, so there is no REST/GraphQL layer for exercises, workouts or templates to build and secure. The few API routes that exist (coach chat, video search, thumbnails, sign-in) serve streaming and external services, not app data. The signed-in user is checked in one place before any database call. |
-| No cached page data and no ISR | Pages behind sign-in are all per-user data, so there is nothing shareable to cache. What is shared is cached or prerendered: the static page shells, the fully static `/overview` page, and two immutable responses (YouTube thumbnails and the app icons). |
+| What is cached | The static page shells (including the `AppShell` frame), the fully static `/overview` page, and two immutable responses: YouTube thumbnails and the app icons. |
 | Cache Components + Suspense | Enabled app-wide in `next.config.ts`. Signed-in pages are partially prerendered: the `AppShell` frame (nav and a skeleton) is served immediately, and the session read, user lookup and page queries stream in through `<Suspense>` boundaries. The landing page works the same way with its own boundaries, `/overview` is fully static, and API routes are dynamic. |
 | Neon HTTP driver with `db.batch` | Serverless friendly; atomic multi-statement writes without interactive transactions. |
 | One pure progression engine | A single source of truth for UI, writes and coach; easy to test. |

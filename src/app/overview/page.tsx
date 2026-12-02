@@ -36,7 +36,7 @@ const DECISION_GROUPS: { title: string; blurb: string; items: Item[] }[] = [
     blurb: "How the system is put together: rendering, data, auth, caching and external services.",
     items: [
       { icon: "🧩", title: "Server components and server actions, not a data API", text: "No REST/GraphQL layer to build and secure; the signed-in user is checked before any database call." },
-      { icon: "🚫", title: "No cached page data and no ISR", text: "Signed-in pages are all per-user data. Only content that is the same for everyone is cached or prerendered: static page shells, this overview, YouTube thumbnails and app icons." },
+      { icon: "🗃️", title: "What is cached", text: "Static page shells (including the app frame), this overview page, YouTube thumbnails and app icons." },
       { icon: "🌊", title: "Partial prerendering with Suspense streaming", text: "Cache Components is on. Signed-in pages and the landing page send a prerendered static shell at once, and per-user content streams in behind Suspense boundaries. This overview is fully static; API routes are dynamic." },
       { icon: "🐘", title: "Neon HTTP driver with db.batch", text: "Serverless friendly; atomic multi-statement writes without interactive transactions." },
       { icon: "🌿", title: "Separate Neon branches for preview and production", text: "Preview and production data never mix; testing happens against realistic data in the persistent preview branch." },
