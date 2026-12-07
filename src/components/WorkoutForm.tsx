@@ -33,7 +33,28 @@ export type SessionExercise = {
   plannedSets?: number;
   goalReps?: number | null;
   nextProgression?: string | null;
+  /** The sets logged the last time this exercise was done. */
+  last?: { date: string; week: number | null; sets: { label: string; value: string }[] };
 };
+
+/** What was lifted last time, so today's weights and reps can be compared with it. */
+function LastTime({ last, unit }: { last: SessionExercise["last"]; unit?: string }) {
+  if (!last) return null;
+  return (
+    <div className="rounded-lg bg-stone-500/10 px-3 py-2 text-sm">
+      <p className="text-xs font-semibold uppercase tracking-wide opacity-70">
+        Last time · {last.date}{last.week ? ` · week ${last.week}` : ""}{unit ? ` · ${unit}` : ""}
+      </p>
+      <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+        {last.sets.map((s) => (
+          <li key={s.label} className="font-mono">
+            <span className="opacity-50">{s.label}:</span> {s.value}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /** Current time in ms; called from event handlers only (kept out of render for the purity lint). */
 const nowMs = () => Date.now();
@@ -365,6 +386,7 @@ function ExerciseBlock({
 
       {include && (
         <>
+          <LastTime last={ex.last} unit={ex.noWeight || ex.duration ? undefined : unit} />
           <div className={`grid ${cols} gap-2 text-xs font-semibold uppercase tracking-wide opacity-70`}>
             <span>Set</span><span>Target</span>{!ex.noWeight && <span>{unit}</span>}<span>{ex.duration ? "Seconds" : "Reps"}</span>
           </div>
@@ -454,6 +476,7 @@ function RepsBlock({
       </div>
       {include && (
         <>
+          <LastTime last={ex.last} />
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="label" htmlFor={`${p}sets`}>Target sets</label>

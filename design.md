@@ -344,6 +344,13 @@ sequenceDiagram
 - checks that the submitted week/cycle still matches (a **stale / double-submit guard**, not applied to legacy bodyweight);
 - writes everything in **one** `db.batch`, so a workout and its progression change are atomic.
 
+### Last time
+
+- Each exercise block shows the sets from the most recent workout of that exercise: weight, reps (or seconds), the date and the program week.
+- "Most recent" is by workout date, then save time. With several sessions a week it can be an earlier session of the same week.
+- Sets saved without reps show `–`.
+- `getLastWorkouts()` loads it for all of a page's exercises (including addable ones) in two queries, scoped by `userId`.
+
 ### Warm-up
 
 - The saved warm-up attached to a template renders as a checkbox list (`warmup_<i>`) at the top of its workout form.
