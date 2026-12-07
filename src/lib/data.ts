@@ -142,6 +142,21 @@ async function attachSets(ws: WorkoutRow[]): Promise<WorkoutWithSets[]> {
   }));
 }
 
+export type LastWorkout = { performedOn: string; week: number; sets: WorkoutSet[] };
+
+/** The most recent logged workout (by workout date) of each given exercise, with its sets, in two queries. */
+export async function getLastWorkouts(userId: string, exerciseIds: string[]): Promise<Map<string, LastWorkout>> {
+  const ids = exerciseIds.filter((id) => /^[0-9a-f-]{36}$/i.test(id)); // a bad id from the URL must 404, not throw
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .selectDistinctOn([workouts.exerciseId])
+    .from(workouts)
+    .where(and(eq(workouts.userId, userId), inArray(workouts.exerciseId, ids)))
+    .orderBy(workouts.exerciseId, desc(workouts.performedOn), desc(workouts.completedAt));
+  const sets = new Map((await attachSets(rows)).map((w) => [w.id, w.sets]));
+  return new Map(rows.map((w) => [w.exerciseId, { performedOn: w.performedOn, week: w.week, sets: sets.get(w.id) ?? [] }]));
+}
+
 export type ExerciseHistory = {
   /** Every workout ever logged for the exercise. */
   total: number;

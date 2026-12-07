@@ -1,6 +1,23 @@
 import type { Exercise } from "@/db/schema";
 import { DEFAULT_DURATION_SECONDS, DEFAULT_STRAIGHT_REPS, effectiveRounding, isStraightLike, isWeightless, jokerSet, mainSets, schemeConfigOf, weekScheme, type WeekNumber } from "@/lib/531";
 import type { SessionExercise } from "@/components/WorkoutForm";
+import type { LastWorkout } from "@/lib/data";
+import { fmtSetValue } from "@/lib/format";
+
+/** What was done last time, formatted for the workout form. */
+function lastTime(ex: Exercise, last: LastWorkout | undefined): SessionExercise["last"] {
+  if (!last || last.sets.length === 0) return undefined;
+  const date = new Date(`${last.performedOn}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return {
+    date,
+    // Legacy bodyweight workouts have no schedule, so their week means nothing.
+    week: ex.progression === "reps" ? null : last.week,
+    sets: last.sets.map((s) => ({
+      label: s.kind === "joker" ? `J${s.setNumber}` : String(s.setNumber),
+      value: fmtSetValue({ duration: ex.progression === "duration", weight: s.actualWeight ?? s.targetWeight, amount: s.actualReps ?? "–", unit: "" }).trim(),
+    })),
+  };
+}
 
 function hintFor(ex: Exercise, week: WeekNumber, unit: string): string | undefined {
   if (!isStraightLike(ex.progression) || week === 4) return undefined;
@@ -14,7 +31,7 @@ function hintFor(ex: Exercise, week: WeekNumber, unit: string): string | undefin
   return `${timed ? "Hold" : "Hit"} ${target} on at least half your sets to ${rewards.join(" and ")} next week.`;
 }
 
-export function toSessionExercise(ex: Exercise, rounding: number, unit: string): SessionExercise {
+export function toSessionExercise(ex: Exercise, rounding: number, unit: string, previous?: LastWorkout): SessionExercise {
   const week = ex.currentWeek as WeekNumber;
   const r = effectiveRounding(rounding, ex.increment);
   if (ex.progression === "reps") {
@@ -36,6 +53,7 @@ export function toSessionExercise(ex: Exercise, rounding: number, unit: string):
       plannedSets: ex.setCount ?? 3,
       goalReps: ex.repTarget,
       nextProgression: ex.nextProgression,
+      last: lastTime(ex, previous),
     };
   }
   return {
@@ -55,5 +73,6 @@ export function toSessionExercise(ex: Exercise, rounding: number, unit: string):
     jokersEnabled: ex.jokersEnabled && ex.progression === "531" && week !== 4,
     sessionsPerWeek: ex.sessionsPerWeek,
     sessionsDone: ex.weekSessionsDone,
+    last: lastTime(ex, previous),
   };
 }

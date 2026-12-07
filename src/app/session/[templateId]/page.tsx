@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { WorkoutForm } from "@/components/WorkoutForm";
 import { completeSession } from "@/lib/actions";
-import { getTemplate, getWorkoutDraft, listExercises } from "@/lib/data";
+import { getLastWorkouts, getTemplate, getWorkoutDraft, listExercises } from "@/lib/data";
 import { draftKeyFor } from "@/lib/draftKey";
 import { toSessionExercise } from "@/lib/session";
 
@@ -13,10 +13,11 @@ export default function SessionPage({ params }: { params: Promise<{ templateId: 
         const { templateId } = await params;
         const [user, t, allExercises] = await Promise.all([userP, getTemplate(userId, templateId), listExercises(userId)]);
         if (!t || t.archived) notFound();
+        const previous = await getLastWorkouts(userId, [...new Set([...t.exercises, ...allExercises].map((e) => e.id))]);
         // Exercises the user can add on the fly (not already in this workout).
         const inTemplate = new Set(t.exercises.map((e) => e.id));
-        const addable = allExercises.filter((e) => !inTemplate.has(e.id)).map((e) => toSessionExercise(e, user.rounding, user.unit));
-        const sessionExercises = t.exercises.map((e) => toSessionExercise(e, user.rounding, user.unit));
+        const addable = allExercises.filter((e) => !inTemplate.has(e.id)).map((e) => toSessionExercise(e, user.rounding, user.unit, previous.get(e.id)));
+        const sessionExercises = t.exercises.map((e) => toSessionExercise(e, user.rounding, user.unit, previous.get(e.id)));
         const initialDraft = sessionExercises.length ? await getWorkoutDraft(userId, draftKeyFor(sessionExercises)) : null;
         return (
           <>
